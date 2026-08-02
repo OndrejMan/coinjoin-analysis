@@ -1200,15 +1200,16 @@ def compute_link_between_inputs_and_outputs(coinjoins, sorted_cjs_in_scope):
     for cjtx in coinjoins.keys():
         record = coinjoins[cjtx]
         for index in record['outputs'].keys():
+            output_anon_score = record['outputs'][index].get('anon_score')
             if 'spend_by_txid' in record['outputs'][index].keys():
                 txid, tx_index = record['outputs'][index]['spend_by_txid']
                 #tx_index = str(tx_index)
-                if txid in coinjoins.keys():
+                if txid in coinjoins.keys() and output_anon_score is not None:
                     if (txid in coinjoins.keys() and
                             'anon_score' in coinjoins[txid]['inputs'][tx_index].keys()):
-                        assert math.isclose(coinjoins[txid]['inputs'][tx_index]['anon_score'], record['outputs'][index]['anon_score'], rel_tol=1e-9)
+                        assert math.isclose(coinjoins[txid]['inputs'][tx_index]['anon_score'], output_anon_score, rel_tol=1e-9)
                     else:
-                        coinjoins[txid]['inputs'][tx_index]['anon_score'] = record['outputs'][index]['anon_score']
+                        coinjoins[txid]['inputs'][tx_index]['anon_score'] = output_anon_score
     # Fill all non-set inputs to anonscore 1.0
     for cjtx in coinjoins.keys():
         record = coinjoins[cjtx]
