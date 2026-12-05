@@ -84,6 +84,13 @@ PRE_2_0_4_VERSION = False
 MAX_NUM_DISPLAY_UTXO = 1000
 GLOBAL_IMG_SUFFIX = '.3'
 
+# Coordinator log lines of Wasabi 2.7 and later (the standalone WalletWasabi.Coordinator):
+#   2026-12-03 16:20:25.418 [ 9] INF | Arena.cs:311                   | Round 46a2cfe3: Successfully broadcast ...
+# The round is named by the first 8 hex digits of its id (Logger.ShortString), a blame round as
+# "Blame Round <id>:". Up to 2.6 the line read "[43] INFO\tArena.Step... (374)\tRound (<full id>): ...".
+COORD_LINE_PREFIX = r"(?P<timestamp>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d+) \[\s*\d+\] [A-Z]{3} \| "
+COORD_ARENA_PREFIX = COORD_LINE_PREFIX + r"Arena\.cs:\d+\s*\| (?:Blame )?Round (?P<round_id>[0-9a-f]{1,8}): "
+
 
 class MissingBlockDataError(RuntimeError):
     """Raised when the run directory carries no fullnode block data to time coins by."""
@@ -1932,7 +1939,10 @@ def build_address_wallet_mapping(cjtx_stats):
 
 
 def find_coordinator_round_ids(coord_input_file, regex_patterns, group_names):
-    """Merge the hits of one coordinator message matched by several regexes, keyed by round id."""
+    """Merge the hits of one coordinator message written in either log format (up to 2.6 and 2.7+).
+
+    The formats never match each other's lines, so a line is counted once.
+    """
     hits = {}
     for regex_pattern in regex_patterns:
         for key, records in als.find_round_ids(coord_input_file, regex_pattern, group_names).items():
@@ -1946,16 +1956,20 @@ def round_start_patterns():
         legacy = r"(?P<timestamp>.*) \[.+(Arena\..*) \(.*Round \((?P<round_id>.*)\): Created round with params: MaxSuggestedAmount:'([0-9\.]+)' BTC?"
     else:
         legacy = r"(?P<timestamp>.*) \[.+(Arena\..*) \(.*Round \((?P<round_id>.*)\): Created round with parameters: MaxSuggestedAmount:'([0-9\.]+)' BTC?"
-    return [legacy]
+    # 2026-12-03 16:04:48.970 [13] INF | Arena.cs:476                   | Round 5b7128f7: Created new round.
+    return [legacy, COORD_ARENA_PREFIX + r"Created new round\."]
 
 
 # 2023-09-05 08:56:50.892 [38] INFO	Arena.CreateBlameRoundAsync (417)	Blame Round (c05a3b73cebffc79956e1e3abf3d9020b3e02e05f01eb7fb0d01dbcd26d64be7): Blame round created from round '05a9dfe6244d2f4004d2927798ecd42d557bbaefe61de58f67a0265f5710a2da'.
+# 2.7+: ... INF | Arena.cs:461 | Blame Round c05a3b73: Created from round 05a9dfe6244d2f4004d2927798ecd42d557bbaefe61de58f67a0265f5710a2da.
 BLAME_ROUND_START_PATTERNS = [
     r"(?P<timestamp>.*) \[.+(Arena\..*) \(.*Blame Round \((?P<round_id>.*)\): Blame round created from round '(?P<orig_round_id>.*)'?",
+    COORD_LINE_PREFIX + r"Arena\.cs:\d+\s*\| Blame Round (?P<round_id>[0-9a-f]{1,8}): Created from round (?P<orig_round_id>[0-9a-f]+)\.",
 ]
 # 2023-10-07 11:04:56.723 [43] INFO	Arena.StepTransactionSigningPhaseAsync (374)	Round (dee277ed8fd5d1af24bf09126818b3cec362f52f9fc4323474c2ec5075454d1a): Successfully broadcast the coinjoin: 345386611e7a4543524a3c7fa27f14d511fbb70b1b8786d777b19fb265e95558.
 COINJOIN_BROADCAST_PATTERNS = [
     r"(?P<timestamp>.*) \[.+(Arena\..*) \(.*Round \((?P<round_id>.*)\): Successfully broadcast the coinjoin: (?P<cj_tx_id>[0-9a-f]{64})\.?",
+    COORD_ARENA_PREFIX + r"Successfully broadcast the coinjoin: (?P<cj_tx_id>[0-9a-f]{64})\.?",
 ]
 
 
