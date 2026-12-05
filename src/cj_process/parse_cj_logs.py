@@ -1931,19 +1931,24 @@ def build_address_wallet_mapping(cjtx_stats):
     return address_wallet_mapping
 
 
+def round_start_pattern():
+    """Regex of the line that starts a standard (not blame) round."""
+    if PRE_2_0_4_VERSION:
+        return r"(?P<timestamp>.*) \[.+(Arena\..*) \(.*Round \((?P<round_id>.*)\): Created round with params: MaxSuggestedAmount:'([0-9\.]+)' BTC?"
+    return r"(?P<timestamp>.*) \[.+(Arena\..*) \(.*Round \((?P<round_id>.*)\): Created round with parameters: MaxSuggestedAmount:'([0-9\.]+)' BTC?"
+
+
+# 2023-09-05 08:56:50.892 [38] INFO	Arena.CreateBlameRoundAsync (417)	Blame Round (c05a3b73cebffc79956e1e3abf3d9020b3e02e05f01eb7fb0d01dbcd26d64be7): Blame round created from round '05a9dfe6244d2f4004d2927798ecd42d557bbaefe61de58f67a0265f5710a2da'.
+BLAME_ROUND_START_PATTERN = r"(?P<timestamp>.*) \[.+(Arena\..*) \(.*Blame Round \((?P<round_id>.*)\): Blame round created from round '(?P<orig_round_id>.*)'?"
+# 2023-10-07 11:04:56.723 [43] INFO	Arena.StepTransactionSigningPhaseAsync (374)	Round (dee277ed8fd5d1af24bf09126818b3cec362f52f9fc4323474c2ec5075454d1a): Successfully broadcast the coinjoin: 345386611e7a4543524a3c7fa27f14d511fbb70b1b8786d777b19fb265e95558.
+COINJOIN_BROADCAST_PATTERN = r"(?P<timestamp>.*) \[.+(Arena\..*) \(.*Round \((?P<round_id>.*)\): Successfully broadcast the coinjoin: (?P<cj_tx_id>[0-9a-f]{64})\.?"
+
+
 def parse_backend_coinjoin_logs(coord_input_file, raw_tx_db: dict, allow_rpc: bool = True):
     print('Parsing coinjoin-relevant data from coordinator logs {}...'.format(coord_input_file), end='')
-    if PRE_2_0_4_VERSION:
-        regex_pattern = r"(?P<timestamp>.*) \[.+(Arena\..*) \(.*Round \((?P<round_id>.*)\): Created round with params: MaxSuggestedAmount:'([0-9\.]+)' BTC?"
-    else:
-        regex_pattern = r"(?P<timestamp>.*) \[.+(Arena\..*) \(.*Round \((?P<round_id>.*)\): Created round with parameters: MaxSuggestedAmount:'([0-9\.]+)' BTC?"
-    start_round_ids = als.find_round_ids(coord_input_file, regex_pattern, ['round_id', 'timestamp'])
-    # 2023-09-05 08:56:50.892 [38] INFO	Arena.CreateBlameRoundAsync (417)	Blame Round (c05a3b73cebffc79956e1e3abf3d9020b3e02e05f01eb7fb0d01dbcd26d64be7): Blame round created from round '05a9dfe6244d2f4004d2927798ecd42d557bbaefe61de58f67a0265f5710a2da'.
-    regex_pattern = r"(?P<timestamp>.*) \[.+(Arena\..*) \(.*Blame Round \((?P<round_id>.*)\): Blame round created from round '(?P<orig_round_id>.*)'?"
-    start_blame_rounds_id = als.find_round_ids(coord_input_file, regex_pattern, ['round_id', 'timestamp'])
-    # 2023-10-07 11:04:56.723 [43] INFO	Arena.StepTransactionSigningPhaseAsync (374)	Round (dee277ed8fd5d1af24bf09126818b3cec362f52f9fc4323474c2ec5075454d1a): Successfully broadcast the coinjoin: 345386611e7a4543524a3c7fa27f14d511fbb70b1b8786d777b19fb265e95558.
-    regex_pattern = r"(?P<timestamp>.*) \[.+(Arena\..*) \(.*Round \((?P<round_id>.*)\): Successfully broadcast the coinjoin: (?P<cj_tx_id>[0-9a-f]{64})\.?"
-    success_coinjoin_round_ids = als.find_round_ids(coord_input_file, regex_pattern, ['round_id', 'timestamp', 'cj_tx_id'])
+    start_round_ids = als.find_round_ids(coord_input_file, round_start_pattern(), ['round_id', 'timestamp'])
+    start_blame_rounds_id = als.find_round_ids(coord_input_file, BLAME_ROUND_START_PATTERN, ['round_id', 'timestamp'])
+    success_coinjoin_round_ids = als.find_round_ids(coord_input_file, COINJOIN_BROADCAST_PATTERN, ['round_id', 'timestamp', 'cj_tx_id'])
     # round_cjtx_mapping = find_round_cjtx_mapping(coord_input_file, regex_pattern, 'round_id', 'cj_tx_id')
     round_cjtx_mapping = {round_id: success_coinjoin_round_ids[round_id][0]['cj_tx_id'] for round_id in     # take only the first record found
                           success_coinjoin_round_ids.keys()}
@@ -2011,8 +2016,7 @@ def parse_coinjoin_errors(cjtx_stats, coord_input_file):
     # Round-dependent information
     #
     # Round id to coinjoin txid mapping
-    regex_pattern = r"(?P<timestamp>.*) \[.+(Arena\..*) \(.*Round \((?P<round_id>.*)\): Successfully broadcast the coinjoin: (?P<cj_tx_id>[0-9a-f]{64})\.?"
-    success_coinjoin_round_ids = als.find_round_ids(coord_input_file, regex_pattern, ['round_id', 'timestamp', 'cj_tx_id'])
+    success_coinjoin_round_ids = als.find_round_ids(coord_input_file, COINJOIN_BROADCAST_PATTERN, ['round_id', 'timestamp', 'cj_tx_id'])
     als.insert_type(success_coinjoin_round_ids, CJ_LOG_TYPES.COINJOIN_BROADCASTED)
     als.insert_by_round_id(rounds_logs, success_coinjoin_round_ids)
     # If round resulted in successful coinjoin tx, add explicit entry
@@ -2023,11 +2027,7 @@ def parse_coinjoin_errors(cjtx_stats, coord_input_file):
             rounds_logs[round_id]['cj_tx_id'] = success_coinjoin_round_ids[round_id][0]['cj_tx_id']
 
     # Start of a round
-    if PRE_2_0_4_VERSION:
-        regex_pattern = r"(?P<timestamp>.*) \[.+(Arena\..*) \(.*Round \((?P<round_id>.*)\): Created round with params: MaxSuggestedAmount:'([0-9\.]+)' BTC?"
-    else:
-        regex_pattern = r"(?P<timestamp>.*) \[.+(Arena\..*) \(.*Round \((?P<round_id>.*)\): Created round with parameters: MaxSuggestedAmount:'([0-9\.]+)' BTC?"
-    start_round_ids = als.find_round_ids(coord_input_file, regex_pattern, ['round_id', 'timestamp'])
+    start_round_ids = als.find_round_ids(coord_input_file, round_start_pattern(), ['round_id', 'timestamp'])
     als.insert_type(start_round_ids, CJ_LOG_TYPES.ROUND_STARTED)
     als.insert_by_round_id(rounds_logs, start_round_ids)
     for round_id in rounds_logs.keys():
@@ -2035,8 +2035,7 @@ def parse_coinjoin_errors(cjtx_stats, coord_input_file):
             rounds_logs[round_id]['round_start_timestamp'] = start_round_ids[round_id][0]['timestamp']
 
     # Start of a blame round
-    regex_pattern = r"(?P<timestamp>.*) \[.+(Arena\..*) \(.*Blame Round \((?P<round_id>.*)\): Blame round created from round '(?P<orig_round_id>.*)'?"
-    start_blame_rounds_id = als.find_round_ids(coord_input_file, regex_pattern, ['round_id', 'timestamp'])
+    start_blame_rounds_id = als.find_round_ids(coord_input_file, BLAME_ROUND_START_PATTERN, ['round_id', 'timestamp'])
     als.insert_type(start_blame_rounds_id, CJ_LOG_TYPES.BLAME_ROUND_STARTED)
     als.insert_by_round_id(rounds_logs, start_blame_rounds_id)
     for round_id in rounds_logs.keys():
