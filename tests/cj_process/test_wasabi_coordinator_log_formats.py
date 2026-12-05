@@ -52,3 +52,14 @@ def test_current_coordinator_log_finds_standard_and_blame_rounds(tmp_path):
     assert coinjoins[TX1]['is_blame_round'] is False
     assert coinjoins[TX2]['round_id'] == 'c05a3b73'
     assert coinjoins[TX2]['is_blame_round'] is True
+
+
+def test_current_coordinator_log_errors_use_the_short_round_id(tmp_path):
+    coinjoins, log = parse(tmp_path, CURRENT_LOG)
+    rounds = parse_cj_logs.parse_coinjoin_errors({'coinjoins': coinjoins}, str(log))['rounds']
+    types = {round_id: [entry['type'] for entry in value['logs']] for round_id, value in rounds.items() if round_id != 'no_round'}
+    assert rounds['67287d1e']['cj_tx_id'] == TX1
+    assert parse_cj_logs.CJ_LOG_TYPES.MISSING_PHASE_BY_TIME.name in types['67287d1e']
+    assert parse_cj_logs.CJ_LOG_TYPES.NOT_ENOUGH_PARTICIPANTS.name in types['31b1de67']
+    assert parse_cj_logs.CJ_LOG_TYPES.SIGNING_PHASE_TIMEOUT.name in types['1aeef9d4']
+    assert parse_cj_logs.CJ_LOG_TYPES.ALICE_REMOVED.name in types['1aeef9d4']

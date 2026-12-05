@@ -2072,8 +2072,10 @@ def parse_coinjoin_errors(cjtx_stats, coord_input_file):
             rounds_logs[round_id]['round_start_timestamp'] = start_blame_rounds_id[round_id][0]['timestamp']
 
     # MISSING_PHASE_BY_TIME 2023-09-02 10:17:45.038 [48] INFO	LateResponseLoggerFilter.OnException (18)	Request 'ConfirmConnection' missing the phase 'InputRegistration,ConnectionConfirmation' ('00:00:00' timeout) by '738764.08:16:45.0188191'. Round id '85bcc20df3cecd986072e5041e0260c635b1d404dc942da0affb127c28159904'.
+    # 2.7+ writes the full round id here: keep its first 8 digits, the id of the Arena lines.
     regex_patterns = [
         r"(?P<timestamp>.*) \[.+LateResponseLoggerFilter.OnException.*Request '(?P<request_name>.*)' missing the phase '(?P<phase_missed>.*)' \('(?P<timeout_value>.*)' timeout\) by '(?P<timeout_missed>.*)'. Round id '(?P<round_id>.*)'.?",
+        COORD_LINE_PREFIX + r"LateResponseLoggerFilter\.cs:\d+\s*\| Request '(?P<request_name>.*)' missing the phase '(?P<phase_missed>.*)' \('(?P<timeout_value>.*)' timeout\) by '(?P<timeout_missed>.*)'\. Round id '(?P<round_id>[0-9a-f]{8})[0-9a-f]*'\.",
     ]
     missing_phase_by_time = find_coordinator_round_ids(coord_input_file, regex_patterns,
                                            ['round_id', 'timestamp', 'request_name', 'phase_missed', 'timeout_value',
@@ -2091,6 +2093,7 @@ def parse_coinjoin_errors(cjtx_stats, coord_input_file):
     # ALICE_REMOVED 2023-09-02 10:31:13.433 [41] INFO	Arena.FailTransactionSigningPhaseAsync (393)	Round (bfc40253b8e3d918d901fdd0326a7ade327e6139b3dbf19c263889c5bb51f2aa): Removed 1 alices, because they didn't sign. Remainig: 6
     regex_patterns = [
         r"(?P<timestamp>.*) \[.+(Arena\..*) \(.*Round \((?P<round_id>.*)\): Removed (?P<num_alices_removed>[0-9]+) alices, because they didn't sign. Remaini[n]*g: (?P<num_alices_remaining>[0-9]+).?",
+        COORD_ARENA_PREFIX + r"Removed (?P<num_alices_removed>[0-9]+) alices, because they didn't sign\. Remaining: (?P<num_alices_remaining>[0-9]+)",
     ]
     alices_removed = find_coordinator_round_ids(coord_input_file, regex_patterns,
                                     ['round_id', 'timestamp', 'num_alices_removed', 'num_alices_remaining'])
@@ -2102,6 +2105,7 @@ def parse_coinjoin_errors(cjtx_stats, coord_input_file):
     # SIGNING_PHASE_TIMOUT 2023-09-02 10:31:13.421 [41] WARNING	Arena.StepTransactionSigningPhaseAsync (341)	Round (bfc40253b8e3d918d901fdd0326a7ade327e6139b3dbf19c263889c5bb51f2aa): Signing phase failed with timed out after 60 seconds.
     regex_patterns = [
         r"(?P<timestamp>.*) \[.+(Arena\..*) \(.*Round \((?P<round_id>.*)\): Signing phase failed with timed out after (?P<timeout_length>[0-9]+) seconds.?",
+        COORD_ARENA_PREFIX + r"Signing phase failed with timed out after (?P<timeout_length>[0-9]+) seconds\.",
     ]
     signing_phase_timeout = find_coordinator_round_ids(coord_input_file, regex_patterns, ['round_id', 'timestamp', 'timeout_length'])
     als.insert_type(signing_phase_timeout, CJ_LOG_TYPES.SIGNING_PHASE_TIMEOUT)
@@ -2115,8 +2119,10 @@ def parse_coinjoin_errors(cjtx_stats, coord_input_file):
     als.insert_by_round_id(rounds_logs, wrong_phase)
 
     # NOT_ENOUGH_PARTICIPANTS 2023-09-02 09:50:18.482 [50] INFO	Arena.StepInputRegistrationPhaseAsync (159)	Round (ad2a5479a5e335436bbad21c3ccfce91ec155475c7014e86592f886b3edd0ed4): Not enough inputs (0) in InputRegistration phase. The minimum is (5). MaxSuggestedAmount was '43000.00000000' BTC.
+    # 2.7+: ... INF | Arena.cs:125 | Round 31b1de67: Not enough inputs (0) in InputRegistration phase. The minimum is (5).
     regex_patterns = [
         r"(?P<timestamp>.*) \[.+(Arena\..*) \(.*Round \((?P<round_id>.*)\): Not enough inputs \((?P<num_participants>[0-9]+)\) in InputRegistration phase\. The minimum is \((?P<min_participants_required>[0-9]+)\)\. MaxSuggestedAmount was '([0-9\.]+)' BTC?",
+        COORD_ARENA_PREFIX + r"Not enough inputs \((?P<num_participants>[0-9]+)\) in InputRegistration phase\. The minimum is \((?P<min_participants_required>[0-9]+)\)\.",
     ]
     not_enough_participants = find_coordinator_round_ids(coord_input_file, regex_patterns,
                                              ['round_id', 'timestamp', 'num_participants', 'min_participants_required'])
