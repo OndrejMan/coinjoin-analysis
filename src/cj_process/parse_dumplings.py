@@ -2095,6 +2095,24 @@ def wasabi2_coordinator_map(target_path: str, coinjoins: dict, txid_coord_discov
             if name in pools and txid in coinjoins and txid not in excluded}
 
 
+def annotate_wasabi2_coordinator_flows(pool: Path, coordinators: dict[str, str]) -> dict:
+    """Annotate the saved pool in place and write transfer totals by coordinator."""
+    def annotate_file(path: Path):
+        data = als.load_json_from_file(path)
+        liquidity = als.annotate_coordinator_events(data['coinjoins'], coordinators)
+        data['coinjoins'] = liquidity.coinjoins
+        als.save_json_to_file(path, data)
+        return data, {**liquidity.flows, 'by_coordinator': liquidity.by_coordinator}
+
+    if pool.name == 'wasabi2_zksnacks':
+        # These intervals already include the Wasabi 1 corrections. Keep their dates and metadata.
+        for month in sorted(pool.glob('*_unknown-static-100-1utxo/coinjoin_tx_info.json')):
+            annotate_file(month)
+    data, flows = annotate_file(pool / 'coinjoin_tx_info.json')
+    als.save_json_to_file(pool / 'coordinator_flows.json', flows)
+    return data
+
+
 def wasabi2_extract_other_pools(selected_coords: list, data: dict, target_path: str, interval_stop_date: str, txid_coord_discovered: dict):
     """
     Takes dictionary with all post-zksnacks coinjoins and split it to separate coordinators.
