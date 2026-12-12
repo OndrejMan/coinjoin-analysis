@@ -3578,11 +3578,15 @@ def main(argv=None):
             # Force MIX_IDS subset if required
             selected_coords = selected_coords_default if op.MIX_IDS == "" else op.MIX_IDS
             op.set_current_op(f'wasabi2_extract_other_pools')
-            split_pool_info = wasabi2_extract_other_pools(selected_coords, data, target_path, op.interval_stop_date, coord_tx_mapping)
+            split_pool_info = wasabi2_extract_other_pools(
+                [name for name in selected_coords if name != 'zksnacks'],
+                data, target_path, op.interval_stop_date, coord_tx_mapping)
 
             op.set_current_op('annotate_wasabi2_coordinator_flows')
             coordinators = wasabi2_coordinator_map(target_path, data['coinjoins'], coord_tx_mapping)
             del data  # Release the full protocol before reading individual pools.
+            if op.MIX_IDS == "" or 'zksnacks' in selected_coords:
+                annotate_wasabi2_coordinator_flows(Path(target_path) / 'wasabi2_zksnacks', coordinators)
 
             # Perform splitting into month intervals for all processed coordinators
             op.set_current_op(f'split_pools')

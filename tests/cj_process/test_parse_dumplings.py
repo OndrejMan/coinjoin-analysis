@@ -58,7 +58,7 @@ def test_wasabi2_sums_multiple_peers_and_upgrades_existing_labels():
     assert 'to_coordinator' not in txs['a']['outputs']['0']
 
 
-def test_wasabi2_split_includes_zksnacks(tmp_path):
+def test_wasabi2_split_includes_zksnacks_and_preserves_its_intervals(tmp_path):
     root = tmp_path / 'run'
     scanner = root / 'Scanner'
     protocol = scanner / 'wasabi2'
@@ -83,21 +83,26 @@ def test_wasabi2_split_includes_zksnacks(tmp_path):
     (protocol / 'false_cjtxs.json').write_text('{}')
     wasabi2_extract_pools_destroys_data(orjson.loads(original), str(scanner), '', '2024-06-01 00:00:00.000')
     assert orjson.loads((zk / 'txids.json').read_bytes()) == ['early', 'late']
-    assert wasabi2_coordinator_map(str(scanner), txs, {'kruw': ['k']}) == {
-        'early': 'zksnacks', 'k': 'kruw', 'late': 'zksnacks'}
-
-
     (scanner / 'wasabi2_others' / 'txid_coord_discovered_renamed.json').write_text('{"kruw":["k"]}')
     (scanner / 'wasabi2_kruw_wallet_predictions.json').write_text('{"k":7}')
+    april = zk / '2024-04-01 00-00-00--2024-05-01 00-00-00_unknown-static-100-1utxo'
+    april.mkdir()
+    (april / 'coinjoin_tx_info.json').write_bytes(orjson.dumps({'coinjoins': {'early': txs['early']}, 'postmix': {}}))
 
     def split(selection):
         utils.run_parse_dumplings('ww2', 'split_coordinators',
                                   f"MIX_IDS={selection!r};interval_stop_date='2024-05-31 23:59:59.000'", root)
 
-    split(['kruw'])
+    split(['zksnacks', 'kruw'])
+    assert orjson.loads((zk / 'coordinator_flows.json').read_bytes()) == {
+        'from_others': 1000, 'to_others': 3188646, 'by_coordinator': {'kruw': {'from': 1000, 'to': 3188646}}}
     kruw_flows = {'from_others': 3188646, 'to_others': 1000,
                   'by_coordinator': {'zksnacks': {'from': 3188646, 'to': 1000}}}
     assert orjson.loads((kruw / 'coordinator_flows.json').read_bytes()) == kruw_flows
+    saved = orjson.loads((april / 'coinjoin_tx_info.json').read_bytes())
+    assert saved['postmix'] == {}
+    assert saved['coinjoins']['early']['outputs']['104'] == dict(
+        txs['early']['outputs']['104'], coordinator_event_type='MIX_REMIX_TO_OTHER_COORDINATOR', to_coordinator='kruw')
     month = next(kruw.glob('2024-05-*/coinjoin_tx_info.json'))
     assert orjson.loads(month.read_bytes())['coinjoins']['k']['num_wallets_predicted'] == 7
     assert orjson.loads(month.read_bytes())['coinjoins']['k']['inputs']['1'] == dict(
@@ -113,6 +118,8 @@ def test_wasabi2_split_includes_zksnacks(tmp_path):
     assert orjson.loads((kruw / 'coordinator_flows.json').read_bytes()) == {
         'from_others': 0, 'to_others': 1000, 'by_coordinator': {'zksnacks': {'from': 0, 'to': 1000}}}
     assert orjson.loads(month.read_bytes())['coinjoins']['k']['inputs']['1'] == txs['k']['inputs']['1']
+    split(['zksnacks'])
+    assert orjson.loads((april / 'coinjoin_tx_info.json').read_bytes())['coinjoins']['early'] == txs['early']
 
 
 def test_wasabi2_pool_remixes(tmp_path):
