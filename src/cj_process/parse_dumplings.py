@@ -1978,6 +1978,17 @@ def whirlpool_extract_pool(full_data: dict, mix_id: str, target_path: str | Path
     return {'coinjoins': pool_txs, 'premix': pool_premix_txs}
 
 
+WASABI2_OTHERS_START = '2024-05-01 00:00:00.000'
+ZKSNACKS_STOP = '2024-06-02 00:42:00.0000'
+
+
+def wasabi2_zksnacks_txids(coinjoins: dict) -> set[str]:
+    """During the overlap only zkSNACKs required at least 150 inputs."""
+    return {txid for txid, tx in coinjoins.items()
+            if tx['broadcast_time'] < WASABI2_OTHERS_START
+            or (tx['broadcast_time'] <= ZKSNACKS_STOP and len(tx['inputs']) >= 150)}
+
+
 def wasabi2_extract_pools_destroys_data(data: dict, target_path: str, interval_start_date: str,  interval_stop_date: str):
     """
     Takes dictionary with all coinjoins and split it to ones belonging to zksnacks coordinator and other coordinators.
@@ -2003,33 +2014,27 @@ def wasabi2_extract_pools_destroys_data(data: dict, target_path: str, interval_s
     split_pools_info = {}
     # Extract post-zksnacks coordinator(s)
     # Rule: only after 2024-06-02, with few additional transactions from 2024-05-01 but with lower than 150 inputs (which is minimum for zkSNACKs)
-    interval_start_date_others = '2024-05-01 00:00:00.000'
-    interval_stop_date_zksnacks = "2024-06-02 00:42:00.0000"
     cjtx_others = {cjtx: data["coinjoins"][cjtx] for cjtx in data["coinjoins"].keys() if data["coinjoins"][cjtx][
-        'broadcast_time'] > interval_stop_date_zksnacks}  # For sure non-zksnacks as that coordinator was already shutdown
+        'broadcast_time'] > ZKSNACKS_STOP}  # For sure non-zksnacks as that coordinator was already shutdown
     logging.debug(f'cjtx_others len={len(cjtx_others)} (certainly post-zksnacks)')
-    # All small (<150) transactions from period interval_start_date_others and interval_stop_date_zksnacks (no others had large enough transactions)
+    # All small (<150) transactions from period WASABI2_OTHERS_START and ZKSNACKS_STOP (no others had large enough transactions)
     cjtx_others_overlap = {cjtx: data["coinjoins"][cjtx] for cjtx in data["coinjoins"].keys()
-                           if interval_start_date_others <= data["coinjoins"][cjtx]['broadcast_time'] <= interval_stop_date_zksnacks
+                           if WASABI2_OTHERS_START <= data["coinjoins"][cjtx]['broadcast_time'] <= ZKSNACKS_STOP
                            and len(data["coinjoins"][cjtx]['inputs']) < 150}
     logging.debug(f'cjtx_others_overlap len={len(cjtx_others_overlap)}')
     cjtx_others.update(cjtx_others_overlap)
     logging.debug(f'cjtx_others joined len={len(cjtx_others)}')
     split_pools_info['wasabi2_others'] = save_split_coordinator(cjtx_others, target_path,
-                                                                'wasabi2_others', interval_start_date_others, interval_stop_date)
+                                                                'wasabi2_others', WASABI2_OTHERS_START, interval_stop_date)
     SM.print(f'Total cjtxs extracted for pool WW2-others: {len(cjtx_others)}')
 
-    # Extract zksnacks coordinator
-    # Rule: All till 2024-06-02 00:00:00.000, in final month (first non-zksnacks detected in May/2024) must have >= 150 inputs
-    cjtx_zksnacks_keys = {cjtx: None for cjtx in data["coinjoins"].keys() if data["coinjoins"][cjtx][
-        'broadcast_time'] < interval_start_date_others}
-    logging.debug(f'cjtx_zksnacks len={len(cjtx_zksnacks_keys)}')
-    cjtx_zksnacks_overlap_keys = {cjtx: None for cjtx in data["coinjoins"].keys()
-                                  if interval_start_date_others <= data["coinjoins"][cjtx]['broadcast_time'] <= interval_stop_date_zksnacks
-                                  and len(data["coinjoins"][cjtx]['inputs']) >= 150}
-    logging.debug(f'cjtx_zksnacks_overlap len={len(cjtx_zksnacks_overlap_keys)}')
-    cjtx_zksnacks_keys.update(cjtx_zksnacks_overlap_keys)
-    logging.debug(f'cjtx_zksnacks joined len={len(cjtx_zksnacks_keys)}')
+    cjtx_zksnacks_keys = wasabi2_zksnacks_txids(data['coinjoins'])
+    if logging.getLogger().isEnabledFor(logging.DEBUG):
+        overlap_count = sum(data['coinjoins'][txid]['broadcast_time'] >= WASABI2_OTHERS_START
+                            for txid in cjtx_zksnacks_keys)
+        logging.debug(f'cjtx_zksnacks len={len(cjtx_zksnacks_keys) - overlap_count}')
+        logging.debug(f'cjtx_zksnacks_overlap len={overlap_count}')
+        logging.debug(f'cjtx_zksnacks joined len={len(cjtx_zksnacks_keys)}')
 
     # We have coinjoins to keep - delete all others. Use in place deletion not to cause high peak memory
     non_zksnacks_cjtxs = [cjtx for cjtx in data["coinjoins"].keys() if cjtx not in cjtx_zksnacks_keys]
@@ -2037,7 +2042,7 @@ def wasabi2_extract_pools_destroys_data(data: dict, target_path: str, interval_s
         del data["coinjoins"][cjtx]
     assert len(data["coinjoins"]) == len(cjtx_zksnacks_keys)
     target_save_path = os.path.join(target_path, 'wasabi2_zksnacks')
-    split_pools_info['wasabi2_zksnacks'] = {'pool_name': 'wasabi2_zksnacks', 'start_date': '2022-06-01 00:00:07.000', 'stop_date': interval_stop_date_zksnacks,
+    split_pools_info['wasabi2_zksnacks'] = {'pool_name': 'wasabi2_zksnacks', 'start_date': '2022-06-01 00:00:07.000', 'stop_date': ZKSNACKS_STOP,
                                            'num_cjtxs': len(cjtx_zksnacks_keys)}
 
     if not os.path.exists(target_save_path):
