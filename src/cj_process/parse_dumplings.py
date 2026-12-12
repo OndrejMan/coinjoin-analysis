@@ -2065,6 +2065,8 @@ def wasabi2_extract_pools_destroys_data(data: dict, target_path: str, interval_s
     if not os.path.exists(target_save_path):
         os.makedirs(target_save_path.replace('\\', '/'))
     als.save_json_to_file(os.path.join(target_save_path, 'coinjoin_tx_info.json'), data)
+    # Coordinator detection only sees wasabi2_others. Keep the complementary set for the split.
+    als.save_json_to_file(os.path.join(target_save_path, 'txids.json'), list(data['coinjoins']))
     SM.print(f'Total cjtxs extracted for pool WW2-zkSNACKs: {len(data["coinjoins"])}')
     # IMPORTANT Explicitly change data dictionary to empty one as we already modified it inplace for peak memory requirements
     data.clear()  # Clears the original dictionary
@@ -2082,6 +2084,32 @@ def wasabi2_extract_pools_destroys_data(data: dict, target_path: str, interval_s
     backup_log_files(target_path)
 
     return split_pools_info
+
+
+def wasabi2_coordinator_map(target_path: str, coinjoins: dict, txid_coord_discovered: dict) -> dict[str, str]:
+    """Combine the two splits before filtering either end of a coordinator transfer."""
+    tx_to_entity = {tx_id: entity for entity, tx_ids in txid_coord_discovered.items() for tx_id in tx_ids}
+    zk_pool = Path(target_path) / 'wasabi2_zksnacks'
+    if (zk_pool / 'txids.json').is_file():
+        zk_ids = als.load_json_from_file(zk_pool / 'txids.json')
+    elif (zk_pool / 'coinjoin_tx_info.json').is_file():
+        # Existing splits can be annotated from the full dataset already in memory.
+        zk_ids = wasabi2_zksnacks_txids(coinjoins)
+    else:
+        zk_ids = []
+    tx_to_entity.update(dict.fromkeys(zk_ids, 'zksnacks'))
+
+    excluded = set()
+    unknown = {'unattributed', '-1', 'unknown_stdenom_rbf_notap_onechange'}
+    pools = {name for name in tx_to_entity.values() if name and name not in unknown}
+    folders = {'wasabi2', 'wasabi2_others'}
+    folders.update(f'wasabi2_{name}' for name in pools)
+    for folder in folders:
+        path = Path(target_path) / folder
+        if (path / 'false_cjtxs.json').is_file():
+            excluded.update(als.load_false_cjtxs(path))
+    return {txid: name for txid, name in tx_to_entity.items()
+            if name in pools and txid in coinjoins and txid not in excluded}
 
 
 def wasabi2_extract_other_pools(selected_coords: list, data: dict, target_path: str, interval_stop_date: str, txid_coord_discovered: dict):

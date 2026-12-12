@@ -6,6 +6,9 @@ from orjson import orjson
 
 import utils
 from cj_process.cj_analysis import annotate_coordinator_events, load_coinjoins_from_file
+from cj_process.parse_dumplings import (
+    wasabi2_coordinator_map, wasabi2_extract_pools_destroys_data,
+)
 
 TESTS = Path(__file__).resolve().parent.parent # …/repo/tests
 REPO_ROOT = TESTS.parent                       # …/repo
@@ -52,6 +55,34 @@ def test_wasabi2_sums_multiple_peers_and_upgrades_existing_labels():
     assert result.by_coordinator == {'zksnacks': {'from': 100, 'to': 0}, 'mega': {'from': 70, 'to': 70}}
     assert result.coinjoins['a']['outputs']['0']['to_coordinator'] == 'mega'
     assert 'to_coordinator' not in txs['a']['outputs']['0']
+
+
+def test_wasabi2_split_includes_zksnacks(tmp_path):
+    root = tmp_path / 'run'
+    scanner = root / 'Scanner'
+    protocol = scanner / 'wasabi2'
+    protocol.mkdir(parents=True)
+    zk = scanner / 'wasabi2_zksnacks'
+    coin = {'mix_event_type': 'MIX_REMIX', 'value': 3188646, 'address': 'one', 'burn_time': 462984}
+    back = dict(coin, value=1000, address='two', burn_time=3600)
+    txs = {
+        'early': {'broadcast_time': '2024-04-30 20:00:00.000', 'inputs': {},
+                  'outputs': {'104': dict(coin, spend_by_tx='vin_k_1')}},
+        'k': {'broadcast_time': '2024-05-06 04:36:24.000', 'inputs': {'1': dict(coin, spending_tx='vout_early_104')},
+              'outputs': {'0': dict(back, spend_by_tx='vin_late_0')}},
+        'late': {'broadcast_time': '2024-05-06 05:36:24.000',
+                 'inputs': {str(i): {'mix_event_type': 'MIX_ENTER'} for i in range(150)}, 'outputs': {}},
+    }
+    txs['late']['inputs']['0'] = dict(back, spending_tx='vout_k_0')
+    for tx in txs.values():
+        tx.update(is_cjtx=True, broadcast_time_virtual=tx['broadcast_time'])
+    original = orjson.dumps({'coinjoins': txs})
+    (protocol / 'coinjoin_tx_info.json').write_bytes(original)
+    (protocol / 'false_cjtxs.json').write_text('{}')
+    wasabi2_extract_pools_destroys_data(orjson.loads(original), str(scanner), '', '2024-06-01 00:00:00.000')
+    assert orjson.loads((zk / 'txids.json').read_bytes()) == ['early', 'late']
+    assert wasabi2_coordinator_map(str(scanner), txs, {'kruw': ['k']}) == {
+        'early': 'zksnacks', 'k': 'kruw', 'late': 'zksnacks'}
 
 
 def test_joinmarket_filter_false_positives():
