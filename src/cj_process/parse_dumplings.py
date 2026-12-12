@@ -3584,12 +3584,13 @@ def main(argv=None):
                 if "stdenom_rbf_notap_onechange" in false_cjtx.keys():
                     coord_tx_mapping["unknown_stdenom_rbf_notap_onechange"] = false_cjtx["stdenom_rbf_notap_onechange"]
                     selected_coords_default.append('unknown_stdenom_rbf_notap_onechange')
+                candidates = coord_tx_mapping.get("unknown_stdenom_rbf_notap_onechange", [])
                 not_found = 0
-                for txid in coord_tx_mapping["unknown_stdenom_rbf_notap_onechange"]:
+                for txid in candidates:
                     if txid not in data['coinjoins'].keys():
                         print(f'{txid} not in coinjoins')
                         not_found += 1
-                print(f'Total NOT found unknown_stdenom_rbf_notap_onechange: {not_found} from {len(coord_tx_mapping["unknown_stdenom_rbf_notap_onechange"])}')
+                print(f'Total NOT found unknown_stdenom_rbf_notap_onechange: {not_found} from {len(candidates)}')
 
             # Force MIX_IDS subset if required
             selected_coords = selected_coords_default if op.MIX_IDS == "" else op.MIX_IDS
@@ -3607,7 +3608,7 @@ def main(argv=None):
                                                               op.SAVE_BASE_FILES_JSON, True)
                 logging.info(f'done for {pool_name}) *****************************')
 
-            if EXTRACT_stdenom_rbf_notap_onechange_MIX:
+            if 'unknown_stdenom_rbf_notap_onechange' in selected_coords:
                 # Create special false_cjtxs.json in wasabi2_unknown_stdenom_rbf_notap_onechange folder without stdenom_rbf_notap_onechange
                 false_cjtx = als.load_json_from_file(os.path.join(target_path, 'wasabi2', 'false_cjtxs.json'))
                 if "stdenom_rbf_notap_onechange" in false_cjtx.keys():

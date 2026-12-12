@@ -64,6 +64,7 @@ def test_wasabi2_split_includes_zksnacks(tmp_path):
     protocol = scanner / 'wasabi2'
     protocol.mkdir(parents=True)
     zk = scanner / 'wasabi2_zksnacks'
+    kruw = scanner / 'wasabi2_kruw'
     coin = {'mix_event_type': 'MIX_REMIX', 'value': 3188646, 'address': 'one', 'burn_time': 462984}
     back = dict(coin, value=1000, address='two', burn_time=3600)
     txs = {
@@ -84,6 +85,16 @@ def test_wasabi2_split_includes_zksnacks(tmp_path):
     assert orjson.loads((zk / 'txids.json').read_bytes()) == ['early', 'late']
     assert wasabi2_coordinator_map(str(scanner), txs, {'kruw': ['k']}) == {
         'early': 'zksnacks', 'k': 'kruw', 'late': 'zksnacks'}
+
+
+    (scanner / 'wasabi2_others' / 'txid_coord_discovered_renamed.json').write_text('{"kruw":["k"]}')
+
+    def split(selection):
+        utils.run_parse_dumplings('ww2', 'split_coordinators',
+                                  f"MIX_IDS={selection!r};interval_stop_date='2024-05-31 23:59:59.000'", root)
+
+    split(['kruw'])
+    assert (kruw / 'coinjoin_tx_info.json').is_file()
 
 
 def test_wasabi2_pool_remixes(tmp_path):
