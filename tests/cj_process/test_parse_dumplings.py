@@ -95,8 +95,24 @@ def test_wasabi2_split_includes_zksnacks(tmp_path):
                                   f"MIX_IDS={selection!r};interval_stop_date='2024-05-31 23:59:59.000'", root)
 
     split(['kruw'])
+    kruw_flows = {'from_others': 3188646, 'to_others': 1000,
+                  'by_coordinator': {'zksnacks': {'from': 3188646, 'to': 1000}}}
+    assert orjson.loads((kruw / 'coordinator_flows.json').read_bytes()) == kruw_flows
     month = next(kruw.glob('2024-05-*/coinjoin_tx_info.json'))
     assert orjson.loads(month.read_bytes())['coinjoins']['k']['num_wallets_predicted'] == 7
+    assert orjson.loads(month.read_bytes())['coinjoins']['k']['inputs']['1'] == dict(
+        txs['k']['inputs']['1'], coordinator_event_type='MIX_REMIX_FROM_OTHER_COORDINATOR', from_coordinator='zksnacks')
+    assert (protocol / 'coinjoin_tx_info.json').read_bytes() == original
+
+    # A split from before the TXID index still knows the peer, even with only Kruw selected.
+    (zk / 'txids.json').rename(zk / 'txids.saved')
+    split(['kruw'])
+    assert orjson.loads((kruw / 'coordinator_flows.json').read_bytes()) == kruw_flows
+    (zk / 'false_cjtxs.json').write_text('{"manual":["early"]}')
+    split(['kruw'])
+    assert orjson.loads((kruw / 'coordinator_flows.json').read_bytes()) == {
+        'from_others': 0, 'to_others': 1000, 'by_coordinator': {'zksnacks': {'from': 0, 'to': 1000}}}
+    assert orjson.loads(month.read_bytes())['coinjoins']['k']['inputs']['1'] == txs['k']['inputs']['1']
 
 
 def test_wasabi2_pool_remixes(tmp_path):
