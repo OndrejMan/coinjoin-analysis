@@ -3596,16 +3596,17 @@ def main(argv=None):
             selected_coords = selected_coords_default if op.MIX_IDS == "" else op.MIX_IDS
             op.set_current_op(f'wasabi2_extract_other_pools')
             split_pool_info = wasabi2_extract_other_pools(selected_coords, data, target_path, op.interval_stop_date, coord_tx_mapping)
+            del data  # Release the full protocol before reading individual pools.
 
             # Perform splitting into month intervals for all processed coordinators
             op.set_current_op(f'split_pools')
             for pool_name in split_pool_info.keys():
                 logging.info(f'Going to process_and_save_intervals_filter({pool_name}) *****************************')
-                pool_data = process_and_save_intervals_filter(pool_name, MIX_PROTOCOL.WASABI2, target_path,
-                                                              split_pool_info[pool_name]['start_date'],
-                                                              split_pool_info[pool_name]['stop_date'],
-                                                              'Wasabi2CoinJoins.txt', 'Wasabi2PostMixTxs.txt', None,
-                                                              op.SAVE_BASE_FILES_JSON, True)
+                process_and_save_intervals_filter(pool_name, MIX_PROTOCOL.WASABI2, target_path,
+                                                  split_pool_info[pool_name]['start_date'],
+                                                  split_pool_info[pool_name]['stop_date'],
+                                                  'Wasabi2CoinJoins.txt', 'Wasabi2PostMixTxs.txt', None,
+                                                  op.SAVE_BASE_FILES_JSON, True)
                 logging.info(f'done for {pool_name}) *****************************')
 
             if 'unknown_stdenom_rbf_notap_onechange' in selected_coords:

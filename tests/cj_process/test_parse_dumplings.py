@@ -88,13 +88,15 @@ def test_wasabi2_split_includes_zksnacks(tmp_path):
 
 
     (scanner / 'wasabi2_others' / 'txid_coord_discovered_renamed.json').write_text('{"kruw":["k"]}')
+    (scanner / 'wasabi2_kruw_wallet_predictions.json').write_text('{"k":7}')
 
     def split(selection):
         utils.run_parse_dumplings('ww2', 'split_coordinators',
                                   f"MIX_IDS={selection!r};interval_stop_date='2024-05-31 23:59:59.000'", root)
 
     split(['kruw'])
-    assert (kruw / 'coinjoin_tx_info.json').is_file()
+    month = next(kruw.glob('2024-05-*/coinjoin_tx_info.json'))
+    assert orjson.loads(month.read_bytes())['coinjoins']['k']['num_wallets_predicted'] == 7
 
 
 def test_wasabi2_pool_remixes(tmp_path):
