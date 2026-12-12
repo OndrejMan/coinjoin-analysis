@@ -7,7 +7,8 @@ from orjson import orjson
 import utils
 from cj_process.cj_analysis import annotate_coordinator_events, load_coinjoins_from_file
 from cj_process.parse_dumplings import (
-    wasabi2_coordinator_map, wasabi2_extract_pools_destroys_data,
+    annotate_wasabi2_coordinator_flows, wasabi2_coordinator_map,
+    wasabi2_extract_other_pools, wasabi2_extract_pools_destroys_data,
 )
 
 TESTS = Path(__file__).resolve().parent.parent # …/repo/tests
@@ -83,6 +84,61 @@ def test_wasabi2_split_includes_zksnacks(tmp_path):
     assert orjson.loads((zk / 'txids.json').read_bytes()) == ['early', 'late']
     assert wasabi2_coordinator_map(str(scanner), txs, {'kruw': ['k']}) == {
         'early': 'zksnacks', 'k': 'kruw', 'late': 'zksnacks'}
+
+
+def test_wasabi2_pool_remixes(tmp_path):
+    pool = tmp_path / 'wasabi2_x'
+    pool.mkdir()
+    (pool / 'false_cjtxs.json').write_text('{"manual":["fp"]}')
+    coin = {'mix_event_type': 'MIX_REMIX', 'value': 70, 'burn_time': 7200, 'burn_time_cjtxs': 3}
+    txs = {
+        'a': {'inputs': {'0': dict(coin, spending_tx='vout_y_0')},
+              'outputs': {'0': dict(coin, spend_by_tx='vin_b_0'),
+                          '1': dict(coin, spend_by_tx='vin_fp_0', value=40)}},
+        'b': {'inputs': {'0': dict(coin, spending_tx='vout_a_0')}, 'outputs': {}},
+        'fp': {'inputs': {'0': dict(coin, spending_tx='vout_a_1', value=40)}, 'outputs': {}},
+        'y': {'inputs': {}, 'outputs': {'0': dict(coin, spend_by_tx='vin_a_0')}},
+    }
+    mapping = {'x': ['a', 'b', 'fp'], 'y': ['y']}
+    split = wasabi2_extract_other_pools(['x', 'y'], {'coinjoins': txs}, str(tmp_path), '', mapping)
+    assert split['wasabi2_x']['num_cjtxs'] == 3
+    assert orjson.loads((pool / 'coinjoin_tx_info.json').read_bytes())['coinjoins']['a'] == txs['a']
+    assert not (pool / 'coordinator_flows.json').exists()
+
+    coordinators = wasabi2_coordinator_map(str(tmp_path), txs, mapping)
+    for name in split:
+        annotate_wasabi2_coordinator_flows(tmp_path / name, coordinators)
+
+    x = orjson.loads((pool / 'coinjoin_tx_info.json').read_bytes())['coinjoins']
+    y = orjson.loads((tmp_path / 'wasabi2_y' / 'coinjoin_tx_info.json').read_bytes())['coinjoins']
+    assert x['a']['inputs']['0'] == dict(
+        txs['a']['inputs']['0'], coordinator_event_type='MIX_REMIX_FROM_OTHER_COORDINATOR', from_coordinator='y')
+    assert y['y']['outputs']['0'] == dict(
+        txs['y']['outputs']['0'], coordinator_event_type='MIX_REMIX_TO_OTHER_COORDINATOR', to_coordinator='x')
+    assert x['a']['outputs'] == txs['a']['outputs']
+    assert x['fp'] == txs['fp']
+    assert 'coordinator_event_type' not in txs['a']['inputs']['0']
+    assert orjson.loads((pool / 'coordinator_flows.json').read_bytes()) == {
+        'from_others': 70, 'to_others': 0, 'by_coordinator': {'y': {'from': 70, 'to': 0}}}
+    assert orjson.loads((tmp_path / 'wasabi2_y' / 'coordinator_flows.json').read_bytes()) == {
+        'from_others': 0, 'to_others': 70, 'by_coordinator': {'x': {'from': 0, 'to': 70}}}
+
+
+def test_wasabi2_pool_respects_peer_filters_even_when_only_one_pool_is_saved(tmp_path):
+    peer = tmp_path / 'wasabi2_y'
+    peer.mkdir()
+    (peer / 'false_cjtxs.json').write_text('{"manual":["fp"]}')
+    inputs = {txid: {'value': 1, 'mix_event_type': 'MIX_REMIX', 'spending_tx': f'vout_{txid}_0'}
+              for txid in ['b', 'fp', 'unknown', 'absent']}
+    txs = {'a': {'inputs': inputs, 'outputs': {}}, 'b': {}, 'fp': {}, 'unknown': {}}
+    mapping = {'x': ['a'], 'y': ['b', 'fp', 'absent'], 'unattributed': ['unknown']}
+    wasabi2_extract_other_pools(['x'], {'coinjoins': txs}, str(tmp_path), '', mapping)
+    pool = tmp_path / 'wasabi2_x'
+    annotate_wasabi2_coordinator_flows(pool, wasabi2_coordinator_map(str(tmp_path), txs, mapping))
+    saved = orjson.loads((pool / 'coinjoin_tx_info.json').read_bytes())['coinjoins']['a']['inputs']
+    assert [key for key, value in saved.items() if 'coordinator_event_type' in value] == ['b']
+    assert orjson.loads((pool / 'coordinator_flows.json').read_bytes()) == {
+        'from_others': 1, 'to_others': 0, 'by_coordinator': {'y': {'from': 1, 'to': 0}}}
 
 
 def test_joinmarket_filter_false_positives():
