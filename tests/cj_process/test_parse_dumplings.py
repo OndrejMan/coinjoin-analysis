@@ -213,6 +213,16 @@ def test_wasabi2_pool_respects_peer_filters_even_when_only_one_pool_is_saved(tmp
         'from_others': 1, 'to_others': 0, 'by_coordinator': {'y': {'from': 1, 'to': 0}}}
 
 
+def test_wasabi2_shared_and_local_exclusions_apply_to_both_ends(tmp_path):
+    groups = {'x': ['a', 'b', 'c'], 'y': ['d', 'e'], 'zksnacks': ['z']}
+    ids = {'a', 'b', 'c', 'd', 'e', 'z'}
+    for name, excluded in [('wasabi2', ['z']), ('wasabi2_others', ['a']), ('wasabi2_x', ['b', 'd'])]:
+        (tmp_path / name).mkdir()
+        (tmp_path / name / 'false_cjtxs.json').write_bytes(orjson.dumps({'manual': excluded}))
+    (tmp_path / 'wasabi2_x' / 'false_cjtxs.json.extra').write_text('{"manual":["c"]}')
+    assert wasabi2_coordinator_map(str(tmp_path), ids, groups) == {'d': 'y', 'e': 'y'}
+
+
 def test_joinmarket_filter_false_positives():
     source_zip = os.path.abspath(os.path.join(TESTS, "fixtures", "jm_filter_false_positives.zip"))
     extract_dir = TEMP_DUMPLINGS

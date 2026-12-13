@@ -145,7 +145,10 @@ and burn times. The output gains `coordinator_event_type`
 `MIX_REMIX_TO_OTHER_COORDINATOR` and names the destination in `to_coordinator`.
 The input gains `MIX_REMIX_FROM_OTHER_COORDINATOR` and names the source in
 `from_coordinator`. Missing, unassigned and excluded rounds do not count.
-Put the pools' `false_cjtxs.json` files in place before splitting.
+Put the pools' `false_cjtxs.json` files in place before splitting. The filters
+in `wasabi2` and `wasabi2_others` apply to all coordinators. Each pool can
+exclude additional rounds of its own. Both ends of a transfer must survive
+these filters, even when exporting a single pool.
 
 Each pool's `coordinator_flows.json` reports satoshis from that pool's perspective.
 For example, after a single transfer from zkSNACKs to Kruw, the file for Kruw reads

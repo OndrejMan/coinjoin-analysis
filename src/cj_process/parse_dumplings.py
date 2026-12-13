@@ -2102,12 +2102,15 @@ def wasabi2_coordinator_map(target_path: str, coinjoins: dict | set[str], txid_c
     excluded = set()
     unknown = {'unattributed', '-1', 'unknown_stdenom_rbf_notap_onechange'}
     pools = {name for name in tx_to_entity.values() if name and name not in unknown}
-    folders = {'wasabi2', 'wasabi2_others'}
-    folders.update(f'wasabi2_{name}' for name in pools)
-    for folder in folders:
+    # Apply the shared filters to both endpoints, and each pool's additions to its own rounds.
+    for folder in ('wasabi2', 'wasabi2_others'):
         path = Path(target_path) / folder
         if (path / 'false_cjtxs.json').is_file():
             excluded.update(als.load_false_cjtxs(path))
+    for name in pools:
+        path = Path(target_path) / f'wasabi2_{name}'
+        if (path / 'false_cjtxs.json').is_file():
+            excluded.update(txid for txid in als.load_false_cjtxs(path) if tx_to_entity.get(txid) == name)
     return {txid: name for txid, name in tx_to_entity.items()
             if name in pools and txid in coinjoins and txid not in excluded}
 
