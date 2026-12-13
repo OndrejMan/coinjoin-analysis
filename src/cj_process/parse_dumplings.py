@@ -3577,7 +3577,7 @@ def main(argv=None):
 
             coord_tx_mapping = als.load_json_from_file(os.path.join(target_path, 'wasabi2_others', 'txid_coord_discovered_renamed.json'))
             selected_coords_default = ["kruw", "mega", "btip", "gingerwallet", "wasabicoordinator", "coinjoin_nl",
-                                       "opencoordinator", "dragonordnance", "wasabist", "strange_2025",
+                                       "opencoordinator", "dragonordnance", "wasabist", "coinjoiner", "strange_2025",
                                        "unknown_2024_e85631", "unknown_2024_28ce7b"]
 
             EXTRACT_stdenom_rbf_notap_onechange_MIX = True
