@@ -2,6 +2,7 @@ import os
 import shutil
 from pathlib import Path
 
+import pytest
 from orjson import orjson
 
 import utils
@@ -120,6 +121,41 @@ def test_wasabi2_split_includes_zksnacks_and_preserves_its_intervals(tmp_path):
     assert orjson.loads(month.read_bytes())['coinjoins']['k']['inputs']['1'] == txs['k']['inputs']['1']
     split(['zksnacks'])
     assert orjson.loads((april / 'coinjoin_tx_info.json').read_bytes())['coinjoins']['early'] == txs['early']
+
+
+def test_wasabi2_split_without_a_saved_zksnacks_pool(tmp_path):
+    root = tmp_path / 'run'
+    scanner = root / 'Scanner'
+    protocol = scanner / 'wasabi2'
+    others = scanner / 'wasabi2_others'
+    kruw = scanner / 'wasabi2_kruw'
+    protocol.mkdir(parents=True)
+    others.mkdir()
+    coin = {'mix_event_type': 'MIX_REMIX', 'value': 3188646, 'address': 'one', 'burn_time': 462984}
+    txs = {
+        'early': {'broadcast_time': '2024-04-30 20:00:00.000', 'inputs': {},
+                  'outputs': {'104': dict(coin, spend_by_tx='vin_k_1')}},
+        'k': {'broadcast_time': '2024-05-06 04:36:24.000', 'inputs': {'1': dict(coin, spending_tx='vout_early_104')},
+              'outputs': {}},
+    }
+    for tx in txs.values():
+        tx.update(is_cjtx=True, broadcast_time_virtual=tx['broadcast_time'])
+    (protocol / 'coinjoin_tx_info.json').write_bytes(orjson.dumps({'coinjoins': txs}))
+    (protocol / 'false_cjtxs.json').write_text('{}')
+    (others / 'txid_coord_discovered_renamed.json').write_text('{"kruw":["k"]}')
+    stop = "interval_stop_date='2024-05-31 23:59:59.000'"
+
+    with pytest.raises(FileNotFoundError, match='process_dumplings'):
+        utils.run_parse_dumplings('ww2', 'split_coordinators', stop + ";MIX_IDS=['kruw','zksnacks']", root)
+    assert not kruw.exists()
+
+    for options in (stop, stop + ";MIX_IDS=['kruw']"):
+        utils.run_parse_dumplings('ww2', 'split_coordinators', options, root)
+        assert not (scanner / 'wasabi2_zksnacks').exists()
+        assert orjson.loads((kruw / 'coordinator_flows.json').read_bytes()) == {
+            'from_others': 3188646, 'to_others': 0, 'by_coordinator': {'zksnacks': {'from': 3188646, 'to': 0}}}
+        month = next(kruw.glob('2024-05-*/coinjoin_tx_info.json'))
+        assert orjson.loads(month.read_bytes())['coinjoins']['k']['inputs']['1']['from_coordinator'] == 'zksnacks'
 
 
 def test_wasabi2_pool_remixes(tmp_path):

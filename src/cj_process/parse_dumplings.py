@@ -2001,9 +2001,9 @@ ZKSNACKS_STOP = '2024-06-02 00:42:00.0000'
 
 def wasabi2_zksnacks_txids(coinjoins: dict) -> set[str]:
     """During the overlap only zkSNACKs required at least 150 inputs."""
-    return {txid for txid, tx in coinjoins.items()
-            if tx['broadcast_time'] < WASABI2_OTHERS_START
-            or (tx['broadcast_time'] <= ZKSNACKS_STOP and len(tx['inputs']) >= 150)}
+    return {txid for txid, tx in coinjoins.items() if 'broadcast_time' in tx
+            and (tx['broadcast_time'] < WASABI2_OTHERS_START
+                 or (tx['broadcast_time'] <= ZKSNACKS_STOP and len(tx['inputs']) >= 150))}
 
 
 def wasabi2_extract_pools_destroys_data(data: dict, target_path: str, interval_start_date: str,  interval_stop_date: str):
@@ -2086,14 +2086,14 @@ def wasabi2_extract_pools_destroys_data(data: dict, target_path: str, interval_s
     return split_pools_info
 
 
-def wasabi2_coordinator_map(target_path: str, coinjoins: dict, txid_coord_discovered: dict) -> dict[str, str]:
-    """Combine the two splits before filtering either end of a coordinator transfer."""
+def wasabi2_coordinator_map(target_path: str, coinjoins: dict | set[str], txid_coord_discovered: dict) -> dict[str, str]:
+    """Combine both splits. Callers with only a set of IDs supply the assignments themselves."""
     tx_to_entity = {tx_id: entity for entity, tx_ids in txid_coord_discovered.items() for tx_id in tx_ids}
     zk_pool = Path(target_path) / 'wasabi2_zksnacks'
     if (zk_pool / 'txids.json').is_file():
         zk_ids = als.load_json_from_file(zk_pool / 'txids.json')
-    elif (zk_pool / 'coinjoin_tx_info.json').is_file():
-        # Existing splits can be annotated from the full dataset already in memory.
+    elif isinstance(coinjoins, dict):
+        # A standalone split can have the full protocol but no saved zkSNACKs pool.
         zk_ids = wasabi2_zksnacks_txids(coinjoins)
     else:
         zk_ids = []
@@ -3594,6 +3594,10 @@ def main(argv=None):
 
             # Force MIX_IDS subset if required
             selected_coords = selected_coords_default if op.MIX_IDS == "" else op.MIX_IDS
+            zk_pool = Path(target_path) / 'wasabi2_zksnacks'
+            zk_file = zk_pool / 'coinjoin_tx_info.json'
+            if 'zksnacks' in selected_coords and not zk_file.is_file():
+                raise FileNotFoundError(f'Cannot export zkSNACKs without {zk_file}. Run process_dumplings first.')
             op.set_current_op(f'wasabi2_extract_other_pools')
             split_pool_info = wasabi2_extract_other_pools(
                 [name for name in selected_coords if name != 'zksnacks'],
@@ -3602,8 +3606,8 @@ def main(argv=None):
             op.set_current_op('annotate_wasabi2_coordinator_flows')
             coordinators = wasabi2_coordinator_map(target_path, data['coinjoins'], coord_tx_mapping)
             del data  # Release the full protocol before reading individual pools.
-            if op.MIX_IDS == "" or 'zksnacks' in selected_coords:
-                annotate_wasabi2_coordinator_flows(Path(target_path) / 'wasabi2_zksnacks', coordinators)
+            if 'zksnacks' in selected_coords or (op.MIX_IDS == "" and zk_file.is_file()):
+                annotate_wasabi2_coordinator_flows(zk_pool, coordinators)
 
             # Perform splitting into month intervals for all processed coordinators
             op.set_current_op(f'split_pools')
