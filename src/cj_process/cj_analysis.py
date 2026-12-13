@@ -2,6 +2,7 @@ import copy
 import os
 import subprocess
 from collections import Counter, defaultdict
+from dataclasses import dataclass, field
 import sqlite3
 import logging
 from pathlib import Path
@@ -488,6 +489,50 @@ def recompute_enter_remix_liquidity_after_removed_cjtxs(coinjoins, mix_protocol:
                     coinjoins[cjtx]['outputs'][output]['burn_time_cjtxs_as_mined'] = 0
                     coinjoins[cjtx]['outputs'][output]['burn_time_cjtxs_relative'] = 0
                     coinjoins[cjtx]['outputs'][output]['burn_time_cjtxs'] = 0
+
+
+@dataclass(frozen=True)
+class Wasabi2PoolLiquidity:
+    coinjoins: dict[str, dict]
+    flows: dict[str, int]
+    by_coordinator: dict[str, dict[str, int]] = field(default_factory=dict)
+
+
+def annotate_coordinator_events(coinjoins: dict, tx_to_entity: dict[str, str]) -> Wasabi2PoolLiquidity:
+    """Record the other coordinator for each direct transfer in one pool, preserving protocol events."""
+    pool = {txid: tx.copy() for txid, tx in coinjoins.items()}
+    by_coordinator = defaultdict(lambda: {'from': 0, 'to': 0})
+    sides = (('inputs', 'spending_tx', 'MIX_REMIX_FROM_OTHER_COORDINATOR', 'from'),
+             ('outputs', 'spend_by_tx', 'MIX_REMIX_TO_OTHER_COORDINATOR', 'to'))
+    for txid, tx in pool.items():
+        own_pool = tx_to_entity.get(txid)
+        for side, reference, event, direction in sides:
+            peer_key = f'{direction}_coordinator'
+            original = tx[side]
+            for index, coin in original.items():
+                peer = None
+                if own_pool and coin.get('mix_event_type') == MIX_EVENT_TYPE.MIX_REMIX.name and coin.get(reference):
+                    other_txid, _ = extract_txid_from_inout_string(coin[reference])
+                    other_pool = tx_to_entity.get(other_txid)
+                    if other_pool and other_pool != own_pool:
+                        peer = other_pool
+                        by_coordinator[peer][direction] += coin['value']
+                label = event if peer else None
+                if coin.get('coordinator_event_type') == label and coin.get(peer_key) == peer:
+                    continue
+                if tx[side] is original:
+                    tx[side] = original.copy()
+                updated = coin.copy()
+                if peer is None:
+                    updated.pop('coordinator_event_type', None)
+                    updated.pop(peer_key, None)
+                else:
+                    updated['coordinator_event_type'] = label
+                    updated[peer_key] = peer
+                tx[side][index] = updated
+    moved = {'from_others': sum(amounts['from'] for amounts in by_coordinator.values()),
+             'to_others': sum(amounts['to'] for amounts in by_coordinator.values())}
+    return Wasabi2PoolLiquidity(coinjoins=pool, flows=moved, by_coordinator=dict(by_coordinator))
 
 
 def unfinished_recompute_enter_remix_liquidity_after_added_cjtxs(coinjoins, mix_protocol: MIX_PROTOCOL):

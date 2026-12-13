@@ -1995,6 +1995,17 @@ def whirlpool_extract_pool(full_data: dict, mix_id: str, target_path: str | Path
     return {'coinjoins': pool_txs, 'premix': pool_premix_txs}
 
 
+WASABI2_OTHERS_START = '2024-05-01 00:00:00.000'
+ZKSNACKS_STOP = '2024-06-02 00:42:00.0000'
+
+
+def wasabi2_zksnacks_txids(coinjoins: dict) -> set[str]:
+    """During the overlap only zkSNACKs required at least 150 inputs."""
+    return {txid for txid, tx in coinjoins.items() if 'broadcast_time' in tx
+            and (tx['broadcast_time'] < WASABI2_OTHERS_START
+                 or (tx['broadcast_time'] <= ZKSNACKS_STOP and len(tx['inputs']) >= 150))}
+
+
 def wasabi2_extract_pools_destroys_data(data: dict, target_path: str, interval_start_date: str,  interval_stop_date: str):
     """
     Takes dictionary with all coinjoins and split it to ones belonging to zksnacks coordinator and other coordinators.
@@ -2020,33 +2031,27 @@ def wasabi2_extract_pools_destroys_data(data: dict, target_path: str, interval_s
     split_pools_info = {}
     # Extract post-zksnacks coordinator(s)
     # Rule: only after 2024-06-02, with few additional transactions from 2024-05-01 but with lower than 150 inputs (which is minimum for zkSNACKs)
-    interval_start_date_others = '2024-05-01 00:00:00.000'
-    interval_stop_date_zksnacks = "2024-06-02 00:42:00.0000"
     cjtx_others = {cjtx: data["coinjoins"][cjtx] for cjtx in data["coinjoins"].keys() if data["coinjoins"][cjtx][
-        'broadcast_time'] > interval_stop_date_zksnacks}  # For sure non-zksnacks as that coordinator was already shutdown
+        'broadcast_time'] > ZKSNACKS_STOP}  # For sure non-zksnacks as that coordinator was already shutdown
     logging.debug(f'cjtx_others len={len(cjtx_others)} (certainly post-zksnacks)')
-    # All small (<150) transactions from period interval_start_date_others and interval_stop_date_zksnacks (no others had large enough transactions)
+    # All small (<150) transactions from period WASABI2_OTHERS_START and ZKSNACKS_STOP (no others had large enough transactions)
     cjtx_others_overlap = {cjtx: data["coinjoins"][cjtx] for cjtx in data["coinjoins"].keys()
-                           if interval_start_date_others <= data["coinjoins"][cjtx]['broadcast_time'] <= interval_stop_date_zksnacks
+                           if WASABI2_OTHERS_START <= data["coinjoins"][cjtx]['broadcast_time'] <= ZKSNACKS_STOP
                            and len(data["coinjoins"][cjtx]['inputs']) < 150}
     logging.debug(f'cjtx_others_overlap len={len(cjtx_others_overlap)}')
     cjtx_others.update(cjtx_others_overlap)
     logging.debug(f'cjtx_others joined len={len(cjtx_others)}')
     split_pools_info['wasabi2_others'] = save_split_coordinator(cjtx_others, target_path,
-                                                                'wasabi2_others', interval_start_date_others, interval_stop_date)
+                                                                'wasabi2_others', WASABI2_OTHERS_START, interval_stop_date)
     SM.print(f'Total cjtxs extracted for pool WW2-others: {len(cjtx_others)}')
 
-    # Extract zksnacks coordinator
-    # Rule: All till 2024-06-02 00:00:00.000, in final month (first non-zksnacks detected in May/2024) must have >= 150 inputs
-    cjtx_zksnacks_keys = {cjtx: None for cjtx in data["coinjoins"].keys() if data["coinjoins"][cjtx][
-        'broadcast_time'] < interval_start_date_others}
-    logging.debug(f'cjtx_zksnacks len={len(cjtx_zksnacks_keys)}')
-    cjtx_zksnacks_overlap_keys = {cjtx: None for cjtx in data["coinjoins"].keys()
-                                  if interval_start_date_others <= data["coinjoins"][cjtx]['broadcast_time'] <= interval_stop_date_zksnacks
-                                  and len(data["coinjoins"][cjtx]['inputs']) >= 150}
-    logging.debug(f'cjtx_zksnacks_overlap len={len(cjtx_zksnacks_overlap_keys)}')
-    cjtx_zksnacks_keys.update(cjtx_zksnacks_overlap_keys)
-    logging.debug(f'cjtx_zksnacks joined len={len(cjtx_zksnacks_keys)}')
+    cjtx_zksnacks_keys = wasabi2_zksnacks_txids(data['coinjoins'])
+    if logging.getLogger().isEnabledFor(logging.DEBUG):
+        overlap_count = sum(data['coinjoins'][txid]['broadcast_time'] >= WASABI2_OTHERS_START
+                            for txid in cjtx_zksnacks_keys)
+        logging.debug(f'cjtx_zksnacks len={len(cjtx_zksnacks_keys) - overlap_count}')
+        logging.debug(f'cjtx_zksnacks_overlap len={overlap_count}')
+        logging.debug(f'cjtx_zksnacks joined len={len(cjtx_zksnacks_keys)}')
 
     # We have coinjoins to keep - delete all others. Use in place deletion not to cause high peak memory
     non_zksnacks_cjtxs = [cjtx for cjtx in data["coinjoins"].keys() if cjtx not in cjtx_zksnacks_keys]
@@ -2054,12 +2059,14 @@ def wasabi2_extract_pools_destroys_data(data: dict, target_path: str, interval_s
         del data["coinjoins"][cjtx]
     assert len(data["coinjoins"]) == len(cjtx_zksnacks_keys)
     target_save_path = os.path.join(target_path, 'wasabi2_zksnacks')
-    split_pools_info['wasabi2_zksnacks'] = {'pool_name': 'wasabi2_zksnacks', 'start_date': '2022-06-01 00:00:07.000', 'stop_date': interval_stop_date_zksnacks,
+    split_pools_info['wasabi2_zksnacks'] = {'pool_name': 'wasabi2_zksnacks', 'start_date': '2022-06-01 00:00:07.000', 'stop_date': ZKSNACKS_STOP,
                                            'num_cjtxs': len(cjtx_zksnacks_keys)}
 
     if not os.path.exists(target_save_path):
         os.makedirs(target_save_path.replace('\\', '/'))
     als.save_json_to_file(os.path.join(target_save_path, 'coinjoin_tx_info.json'), data)
+    # Coordinator detection only sees wasabi2_others. Keep the complementary set for the split.
+    als.save_json_to_file(os.path.join(target_save_path, 'txids.json'), list(data['coinjoins']))
     SM.print(f'Total cjtxs extracted for pool WW2-zkSNACKs: {len(data["coinjoins"])}')
     # IMPORTANT Explicitly change data dictionary to empty one as we already modified it inplace for peak memory requirements
     data.clear()  # Clears the original dictionary
@@ -2077,6 +2084,53 @@ def wasabi2_extract_pools_destroys_data(data: dict, target_path: str, interval_s
     backup_log_files(target_path)
 
     return split_pools_info
+
+
+def wasabi2_coordinator_map(target_path: str, coinjoins: dict | set[str], txid_coord_discovered: dict) -> dict[str, str]:
+    """Combine both splits. Callers with only a set of IDs supply the assignments themselves."""
+    tx_to_entity = {tx_id: entity for entity, tx_ids in txid_coord_discovered.items() for tx_id in tx_ids}
+    zk_pool = Path(target_path) / 'wasabi2_zksnacks'
+    if (zk_pool / 'txids.json').is_file():
+        zk_ids = als.load_json_from_file(zk_pool / 'txids.json')
+    elif isinstance(coinjoins, dict):
+        # A standalone split can have the full protocol but no saved zkSNACKs pool.
+        zk_ids = wasabi2_zksnacks_txids(coinjoins)
+    else:
+        zk_ids = []
+    tx_to_entity.update(dict.fromkeys(zk_ids, 'zksnacks'))
+
+    excluded = set()
+    unknown = {'unattributed', '-1', 'unknown_stdenom_rbf_notap_onechange'}
+    pools = {name for name in tx_to_entity.values() if name and name not in unknown}
+    # Apply the shared filters to both endpoints, and each pool's additions to its own rounds.
+    for folder in ('wasabi2', 'wasabi2_others'):
+        path = Path(target_path) / folder
+        if (path / 'false_cjtxs.json').is_file():
+            excluded.update(als.load_false_cjtxs(path))
+    for name in pools:
+        path = Path(target_path) / f'wasabi2_{name}'
+        if (path / 'false_cjtxs.json').is_file():
+            excluded.update(txid for txid in als.load_false_cjtxs(path) if tx_to_entity.get(txid) == name)
+    return {txid: name for txid, name in tx_to_entity.items()
+            if name in pools and txid in coinjoins and txid not in excluded}
+
+
+def annotate_wasabi2_coordinator_flows(pool: Path, coordinators: dict[str, str]) -> dict:
+    """Annotate the saved pool in place and write transfer totals by coordinator."""
+    def annotate_file(path: Path):
+        data = als.load_json_from_file(path)
+        liquidity = als.annotate_coordinator_events(data['coinjoins'], coordinators)
+        data['coinjoins'] = liquidity.coinjoins
+        als.save_json_to_file(path, data)
+        return data, {**liquidity.flows, 'by_coordinator': liquidity.by_coordinator}
+
+    if pool.name == 'wasabi2_zksnacks':
+        # These intervals already include the Wasabi 1 corrections. Keep their dates and metadata.
+        for month in sorted(pool.glob('*_unknown-static-100-1utxo/coinjoin_tx_info.json')):
+            annotate_file(month)
+    data, flows = annotate_file(pool / 'coinjoin_tx_info.json')
+    als.save_json_to_file(pool / 'coordinator_flows.json', flows)
+    return data
 
 
 def wasabi2_extract_other_pools(selected_coords: list, data: dict, target_path: str, interval_stop_date: str, txid_coord_discovered: dict):
@@ -3523,7 +3577,7 @@ def main(argv=None):
 
             coord_tx_mapping = als.load_json_from_file(os.path.join(target_path, 'wasabi2_others', 'txid_coord_discovered_renamed.json'))
             selected_coords_default = ["kruw", "mega", "btip", "gingerwallet", "wasabicoordinator", "coinjoin_nl",
-                                       "opencoordinator", "dragonordnance", "wasabist", "strange_2025",
+                                       "opencoordinator", "dragonordnance", "wasabist", "coinjoiner", "strange_2025",
                                        "unknown_2024_e85631", "unknown_2024_28ce7b"]
 
             EXTRACT_stdenom_rbf_notap_onechange_MIX = True
@@ -3533,30 +3587,44 @@ def main(argv=None):
                 if "stdenom_rbf_notap_onechange" in false_cjtx.keys():
                     coord_tx_mapping["unknown_stdenom_rbf_notap_onechange"] = false_cjtx["stdenom_rbf_notap_onechange"]
                     selected_coords_default.append('unknown_stdenom_rbf_notap_onechange')
+                candidates = coord_tx_mapping.get("unknown_stdenom_rbf_notap_onechange", [])
                 not_found = 0
-                for txid in coord_tx_mapping["unknown_stdenom_rbf_notap_onechange"]:
+                for txid in candidates:
                     if txid not in data['coinjoins'].keys():
                         print(f'{txid} not in coinjoins')
                         not_found += 1
-                print(f'Total NOT found unknown_stdenom_rbf_notap_onechange: {not_found} from {len(coord_tx_mapping["unknown_stdenom_rbf_notap_onechange"])}')
+                print(f'Total NOT found unknown_stdenom_rbf_notap_onechange: {not_found} from {len(candidates)}')
 
             # Force MIX_IDS subset if required
             selected_coords = selected_coords_default if op.MIX_IDS == "" else op.MIX_IDS
+            zk_pool = Path(target_path) / 'wasabi2_zksnacks'
+            zk_file = zk_pool / 'coinjoin_tx_info.json'
+            if 'zksnacks' in selected_coords and not zk_file.is_file():
+                raise FileNotFoundError(f'Cannot export zkSNACKs without {zk_file}. Run process_dumplings first.')
             op.set_current_op(f'wasabi2_extract_other_pools')
-            split_pool_info = wasabi2_extract_other_pools(selected_coords, data, target_path, op.interval_stop_date, coord_tx_mapping)
+            split_pool_info = wasabi2_extract_other_pools(
+                [name for name in selected_coords if name != 'zksnacks'],
+                data, target_path, op.interval_stop_date, coord_tx_mapping)
+
+            op.set_current_op('annotate_wasabi2_coordinator_flows')
+            coordinators = wasabi2_coordinator_map(target_path, data['coinjoins'], coord_tx_mapping)
+            del data  # Release the full protocol before reading individual pools.
+            if 'zksnacks' in selected_coords or (op.MIX_IDS == "" and zk_file.is_file()):
+                annotate_wasabi2_coordinator_flows(zk_pool, coordinators)
 
             # Perform splitting into month intervals for all processed coordinators
             op.set_current_op(f'split_pools')
             for pool_name in split_pool_info.keys():
                 logging.info(f'Going to process_and_save_intervals_filter({pool_name}) *****************************')
-                pool_data = process_and_save_intervals_filter(pool_name, MIX_PROTOCOL.WASABI2, target_path,
-                                                              split_pool_info[pool_name]['start_date'],
-                                                              split_pool_info[pool_name]['stop_date'],
-                                                              'Wasabi2CoinJoins.txt', 'Wasabi2PostMixTxs.txt', None,
-                                                              op.SAVE_BASE_FILES_JSON, True)
+                annotate_wasabi2_coordinator_flows(Path(target_path) / pool_name, coordinators)
+                process_and_save_intervals_filter(pool_name, MIX_PROTOCOL.WASABI2, target_path,
+                                                  split_pool_info[pool_name]['start_date'],
+                                                  split_pool_info[pool_name]['stop_date'],
+                                                  'Wasabi2CoinJoins.txt', 'Wasabi2PostMixTxs.txt', None,
+                                                  op.SAVE_BASE_FILES_JSON, True)
                 logging.info(f'done for {pool_name}) *****************************')
 
-            if EXTRACT_stdenom_rbf_notap_onechange_MIX:
+            if 'unknown_stdenom_rbf_notap_onechange' in selected_coords:
                 # Create special false_cjtxs.json in wasabi2_unknown_stdenom_rbf_notap_onechange folder without stdenom_rbf_notap_onechange
                 false_cjtx = als.load_json_from_file(os.path.join(target_path, 'wasabi2', 'false_cjtxs.json'))
                 if "stdenom_rbf_notap_onechange" in false_cjtx.keys():
