@@ -135,7 +135,10 @@ For Wasabi 2, run `process_dumplings`, `detect_coordinators` and `split_coordina
 in that order. The first step saves `wasabi2_zksnacks/txids.json`. The split combines
 those rounds with the coordinators detected in `wasabi2_others`, even when `MIX_IDS`
 selects only one coordinator to write. The default split also annotates the existing
-zkSNACKs months, including rounds before May 2024.
+zkSNACKs months, including rounds before May 2024. Without the index the split
+derives the zkSNACKs assignments from the full Wasabi 2 data. If the zkSNACKs
+pool itself is absent, the default split still exports the other pools.
+Explicitly requesting `zksnacks` requires its saved `coinjoin_tx_info.json`.
 
 A direct remix between two assigned coordinators keeps its `mix_event_type`
 and burn times. The output gains `coordinator_event_type`
