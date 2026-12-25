@@ -816,6 +816,26 @@ def get_input_name_string(txid, index):
     return f'vin_{txid}_{index}'
 
 
+def update_spend_by_reference(updating: dict, updated: dict):
+    updating_keys = updating.keys()  # Create copy for case when updating == updated
+    total_updated = 0
+    for txid in updating_keys:  # 'coinjoin' by 'coinjoin'
+        for index in updating[txid]['inputs'].keys():
+            input = updating[txid]['inputs'][index]
+
+            if 'spending_tx' in input.keys():
+                tx, vout = extract_txid_from_inout_string(input['spending_tx'])
+                # Try to find transaction and set its record
+                if tx in updated.keys() and vout not in updated[tx]['outputs'].keys():
+                    if str(vout).isdecimal():
+                        vout = str(vout) if isinstance(vout, int) else int(vout)
+                if tx in updated.keys() and vout in updated[tx]['outputs'].keys():
+                    updated[tx]['outputs'][vout]['spend_by_tx'] = get_input_name_string(txid, index)
+                    total_updated += 1
+
+    return total_updated
+
+
 def extract_interval(data: dict, start_date: str, end_date: str):
     interval_data = {}
     if SORT_COINJOINS_BY_RELATIVE_ORDER:
