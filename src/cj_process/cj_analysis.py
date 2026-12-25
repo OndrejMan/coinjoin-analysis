@@ -826,6 +826,9 @@ def update_spend_by_reference(updating: dict, updated: dict):
             if 'spending_tx' in input.keys():
                 tx, vout = extract_txid_from_inout_string(input['spending_tx'])
                 # Try to find transaction and set its record
+                if tx in updated.keys() and vout not in updated[tx]['outputs'].keys():
+                    if str(vout).isdecimal():
+                        vout = str(vout) if isinstance(vout, int) else int(vout)
                 if tx in updated.keys() and vout in updated[tx]['outputs'].keys():
                     updated[tx]['outputs'][vout]['spend_by_tx'] = get_input_name_string(txid, index)
                     total_updated += 1
