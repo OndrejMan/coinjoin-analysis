@@ -30,7 +30,7 @@ def emulated_coinjoins():
         CJ_A: {
             "txid": CJ_A,
             "broadcast_time": "2026-10-05 12:00:00.000",
-            "inputs": {"0": {"address": "fresh-a", "value": 300000, "txid": FUNDING}},
+            "inputs": {"0": {"address": "fresh-a", "value": 300000, "txid": FUNDING, "vout": 0}},
             "outputs": {
                 "0": {"address": "remixed", "value": 100000},
                 "1": {"address": "left", "value": 100000},
@@ -41,8 +41,8 @@ def emulated_coinjoins():
             "txid": CJ_B,
             "broadcast_time": "2026-10-05 12:10:00.000",
             "inputs": {
-                "0": {"address": "remixed", "value": 100000, "txid": CJ_A},
-                "1": {"address": "fresh-b", "value": 100000, "txid": FUNDING},
+                "0": {"address": "remixed", "value": 100000, "txid": CJ_A, "vout": 0},
+                "1": {"address": "fresh-b", "value": 100000, "txid": FUNDING, "vout": 1},
             },
             "outputs": {
                 "0": {"address": "b-out-0", "value": 99500},

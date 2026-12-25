@@ -601,6 +601,8 @@ def parse_sessions(target_base_path: str, mix_name: str, experiment_start_date: 
             for index in tx['inputs']:
                 record['inputs'][index] = {}
                 record['inputs'][index]['index'] = index
+                record['inputs'][index]['txid'] = tx['inputs'][index]['txid']
+                record['inputs'][index]['vout'] = tx['inputs'][index]['index']
                 record['inputs'][index]['address'] = tx['inputs'][index]['address']
                 record['inputs'][index]['value'] = tx['inputs'][index]['amount']
                 record['inputs'][index]['wallet_name'] = mix_name

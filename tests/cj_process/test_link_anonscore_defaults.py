@@ -5,7 +5,7 @@ def test_linker_preserves_missing_output_anon_score():
     coinjoins = {
         "txA": {
             "inputs": {
-                0: {"address": "funding-a", "value": 100000},
+                0: {"address": "funding-a", "value": 100000, "txid": "funding", "vout": 0},
             },
             "outputs": {
                 0: {"address": "remix-a", "value": 40000},
@@ -13,7 +13,7 @@ def test_linker_preserves_missing_output_anon_score():
         },
         "txB": {
             "inputs": {
-                0: {"address": "remix-a", "value": 40000},
+                0: {"address": "remix-a", "value": 40000, "txid": "txA", "vout": 0},
             },
             "outputs": {
                 0: {"address": "destination-b", "value": 39000},
@@ -31,7 +31,7 @@ def test_linker_propagates_known_output_anon_score():
     coinjoins = {
         "txA": {
             "inputs": {
-                0: {"address": "funding-a", "value": 100000},
+                0: {"address": "funding-a", "value": 100000, "txid": "funding", "vout": 0},
             },
             "outputs": {
                 0: {"address": "remix-a", "value": 40000, "anon_score": 7.0},
@@ -39,7 +39,7 @@ def test_linker_propagates_known_output_anon_score():
         },
         "txB": {
             "inputs": {
-                0: {"address": "remix-a", "value": 40000},
+                0: {"address": "remix-a", "value": 40000, "txid": "txA", "vout": 0},
             },
             "outputs": {
                 0: {"address": "destination-b", "value": 39000},
