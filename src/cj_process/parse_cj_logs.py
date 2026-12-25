@@ -331,6 +331,7 @@ def extract_tx_info(txid: str, raw_txs: dict, allow_rpc: bool):
             # tx_record['inputs'][index]['full_info'] = in_full_info
             tx_record['inputs'][index]['address'] = in_address
             tx_record['inputs'][index]['txid'] = input['txid']
+            tx_record['inputs'][index]['vout'] = input['vout']
             tx_record['inputs'][index]['value'] = in_full_info['vout'][input['vout']]['value']
             input_addresses[index] = in_address  # store address to index of the input
             index = index + 1
