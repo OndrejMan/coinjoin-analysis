@@ -131,6 +131,39 @@ The typical stop point is when "both_noremix", "inputs_address_reuse_*", "output
   
 Once finished (no new false positives detected), copy ```false_cjtxs.json``` into other folders if multiple pools of the same coinjoin protocol exist (e.g., wasabi2, wasabi2_others, wasabi2_zksnacks)
 
+For Wasabi 2, run `process_dumplings`, `detect_coordinators` and `split_coordinators`
+in that order. The first step saves `wasabi2_zksnacks/txids.json`. The split combines
+those rounds with the coordinators detected in `wasabi2_others`, even when `MIX_IDS`
+selects only one coordinator to write. The default split also annotates the existing
+zkSNACKs months, including rounds before May 2024. Without the index the split
+derives the zkSNACKs assignments from the full Wasabi 2 data. If the zkSNACKs
+pool itself is absent, the default split still exports the other pools.
+Explicitly requesting `zksnacks` requires its saved `coinjoin_tx_info.json`.
+
+A direct remix between two assigned coordinators keeps its `mix_event_type`
+and burn times. The output gains `coordinator_event_type`
+`MIX_REMIX_TO_OTHER_COORDINATOR` and names the destination in `to_coordinator`.
+The input gains `MIX_REMIX_FROM_OTHER_COORDINATOR` and names the source in
+`from_coordinator`. Missing, unassigned and excluded rounds do not count.
+Put the pools' `false_cjtxs.json` files in place before splitting. The filters
+in `wasabi2` and `wasabi2_others` apply to all coordinators. Each pool can
+exclude additional rounds of its own. Both ends of a transfer must survive
+these filters, even when exporting a single pool.
+
+Each pool's `coordinator_flows.json` reports satoshis from that pool's perspective.
+For example, after a single transfer from zkSNACKs to Kruw, the file for Kruw reads
+
+```json
+{
+  "from_others": 3188646,
+  "to_others": 0,
+  "by_coordinator": {"zksnacks": {"from": 3188646, "to": 0}}
+}
+```
+
+The two totals sum the corresponding directions in `by_coordinator`, which is
+empty when there are no transfers. Rerun `split_coordinators` to refresh existing files.
+
 <a id="plot-coinjoins"></a>
 ### 4. Analyze and plot results (```--action plot_coinjoins```)
 To analyze and plot various analysis graphs from processed coinjoins, run:
