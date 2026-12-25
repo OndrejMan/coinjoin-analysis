@@ -19,7 +19,7 @@ from pathlib import Path
 import pandas as pd
 import numpy as np
 
-from cj_process.cj_analysis import get_output_name_string, get_input_name_string
+from cj_process.cj_analysis import get_output_name_string, get_input_name_string, update_spend_by_reference
 from cj_process import cj_analysis as als
 from cj_process import cj_consts as cjc
 from cj_process import cj_assesment as cja
@@ -271,23 +271,6 @@ def filter_false_coinjoins(data, mix_protocol, checks: CJ_TX_CHECK=CJ_TX_CHECK.B
         data["coinjoins"].pop(cjtx)
 
     return data, false_cjtxs
-
-
-def update_spend_by_reference(updating: dict, updated: dict):
-    updating_keys = updating.keys()  # Create copy for case when updating == updated
-    total_updated = 0
-    for txid in updating_keys:  # 'coinjoin' by 'coinjoin'
-        for index in updating[txid]['inputs'].keys():
-            input = updating[txid]['inputs'][index]
-
-            if 'spending_tx' in input.keys():
-                tx, vout = als.extract_txid_from_inout_string(input['spending_tx'])
-                # Try to find transaction and set its record
-                if tx in updated.keys() and vout in updated[tx]['outputs'].keys():
-                    updated[tx]['outputs'][vout]['spend_by_tx'] = get_input_name_string(txid, index)
-                    total_updated += 1
-
-    return total_updated
 
 
 def filter_postmix_transactions(data):
