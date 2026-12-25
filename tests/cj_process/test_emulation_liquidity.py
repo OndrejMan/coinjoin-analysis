@@ -1,15 +1,18 @@
 """Liquidity classification of emulated runs.
 
-Emulation links coinjoins by address ('spend_by_txid') and exports every block, so
-remixed outputs must become MIX_REMIX and outputs spent outside the mix MIX_LEAVE,
-not MIX_STAY.
+The spent outpoint (txid, vout) identifies each remix or postmix spend even when
+several outputs have the same address and value.
 """
+
+import json
 
 import pytest
 
+from cj_process import parse_cj_logs
 from cj_process.cj_analysis import (
     analyze_input_out_liquidity,
     compute_link_between_inputs_and_outputs,
+    remove_link_between_inputs_and_outputs,
     update_spend_by_reference,
 )
 from cj_process.cj_structs import MIX_EVENT_TYPE, MIX_PROTOCOL
@@ -117,6 +120,47 @@ def test_outputs_are_classified_by_their_spender(tmp_path):
     assert {output["mix_event_type"] for output in coinjoins[CJ_B]["outputs"].values()} == {
         MIX_EVENT_TYPE.MIX_STAY.name
     }
+
+
+@pytest.mark.parametrize("key", [int, str], ids=["fresh", "json"])
+def test_reused_address_does_not_inflate_liquidity(tmp_path, key):
+    raw = raw_block_txs()
+    # A pays two identical outputs. B spends A:0 and reuses the address, while a payment spends A:1.
+    raw[CJ_A]["vout"][1]["scriptPubKey"]["address"] = "remixed"
+    raw[CJ_B]["vout"][0]["scriptPubKey"]["address"] = "remixed"
+    coinjoins = {}
+    for txid in (CJ_A, CJ_B):
+        tx = parse_cj_logs.extract_tx_info(txid, raw, allow_rpc=False)
+        tx["broadcast_time"] = raw[txid]["mine_time"]
+        coinjoins[txid] = tx
+    parse_cj_logs.optimize_txvalue_info({"coinjoins": coinjoins})
+    postmix = build_emulation_postmix(coinjoins, raw)
+    if key is str:
+        coinjoins = json.loads(json.dumps(coinjoins))
+
+    compute_link_between_inputs_and_outputs(coinjoins, list(coinjoins))
+    assign_emulation_spend_references(coinjoins, postmix)
+    analyze_input_out_liquidity(str(tmp_path), coinjoins, postmix, {}, MIX_PROTOCOL.WASABI2)
+
+    curve = plot_mix_liquidity("emulation", {"coinjoins": coinjoins}, (0, 0, 0, 0, 0), {}, 0, None)[0]
+    assert curve == [200000, 300000]
+    assert coinjoins[CJ_B]["inputs"][key(0)]["spending_tx"] == (CJ_A, key(0))
+    assert coinjoins[CJ_A]["outputs"][key(0)]["spend_by_tx"] == f"vin_{CJ_B}_0"
+    assert coinjoins[CJ_A]["outputs"][key(1)]["spend_by_tx"] == f"vin_{POSTMIX}_0"
+
+
+@pytest.mark.parametrize("source", [{"txid": FUNDING, "vout": 0}, {"txid": CJ_A, "vout": 99}])
+def test_unmatched_outpoint_never_falls_back_to_address(source):
+    coinjoins = emulated_coinjoins()
+    tx_input = coinjoins[CJ_B]["inputs"]["0"]
+    tx_input.update(source)
+    output = coinjoins[CJ_A]["outputs"]["0"]
+    output["spend_by_tx"] = f"vin_{CJ_B}_0"
+    remove_link_between_inputs_and_outputs(coinjoins)
+    compute_link_between_inputs_and_outputs(coinjoins, list(coinjoins))
+    assign_emulation_spend_references(coinjoins, {})
+    assert "spending_tx" not in tx_input
+    assert "spend_by_tx" not in output
 
 
 @pytest.mark.parametrize("key", [int, str], ids=["fresh", "json"])
