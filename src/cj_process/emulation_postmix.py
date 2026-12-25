@@ -7,10 +7,7 @@ mainnet data, so analyze_input_out_liquidity() treats emulated and mainnet runs 
 from dataclasses import dataclass
 from typing import Any
 
-from cj_process.cj_analysis import (
-    btc_to_sats,
-    get_output_name_string,
-)
+from cj_process.cj_analysis import btc_to_sats, get_output_name_string, update_spend_by_reference
 
 # A record of coinjoin_tx_info.json: a coinjoin, one of its inputs or outputs, or a postmix transaction.
 Record = dict[str, Any]
@@ -53,18 +50,6 @@ class ExportedTransaction:
         return any(spent is not None and spent.txid in coinjoins for spent in self.spends)
 
 
-def _coinjoin_output(coinjoins: dict[str, Record], outpoint: Outpoint) -> Record | None:
-    """The parsed coinjoin output at ``outpoint``, or None when it is not a coinjoin output.
-
-    Outputs are keyed by the int vout while a run is parsed and by its string once
-    coinjoin_tx_info.json is reloaded, so both keys are tried.
-    """
-    if outpoint.txid not in coinjoins:
-        return None
-    outputs = coinjoins[outpoint.txid]['outputs']
-    return outputs.get(outpoint.index, outputs.get(str(outpoint.index)))
-
-
 def _spent_output(
     outpoint: Outpoint,
     transactions: dict[str, ExportedTransaction],
@@ -102,3 +87,9 @@ def build_emulation_postmix(coinjoins: dict[str, Record], raw_txs_db: dict[str, 
         for tx in transactions.values()
         if tx.txid not in coinjoins and tx.spends_coinjoin_output(coinjoins)
     }
+
+
+def assign_emulation_spend_references(coinjoins: dict[str, Record], postmix: dict[str, Record]) -> None:
+    """Link CoinJoin outputs to remix inputs first, then to spends outside the mix."""
+    update_spend_by_reference(coinjoins, coinjoins)
+    update_spend_by_reference(postmix, coinjoins)

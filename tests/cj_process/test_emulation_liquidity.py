@@ -5,8 +5,18 @@ remixed outputs must become MIX_REMIX and outputs spent outside the mix MIX_LEAV
 not MIX_STAY.
 """
 
-from cj_process.emulation_postmix import build_emulation_postmix
+import pytest
 
+from cj_process.cj_analysis import (
+    analyze_input_out_liquidity,
+    compute_link_between_inputs_and_outputs,
+    update_spend_by_reference,
+)
+from cj_process.cj_structs import MIX_EVENT_TYPE, MIX_PROTOCOL
+from cj_process.emulation_postmix import (
+    assign_emulation_spend_references,
+    build_emulation_postmix,
+)
 
 CJ_A = "a" * 64
 CJ_B = "b" * 64
@@ -73,6 +83,15 @@ def raw_block_txs():
     }
 
 
+def classify(tmp_path):
+    coinjoins = emulated_coinjoins()
+    postmix = build_emulation_postmix(coinjoins, raw_block_txs())
+    compute_link_between_inputs_and_outputs(coinjoins, list(coinjoins))
+    assign_emulation_spend_references(coinjoins, postmix)
+    analyze_input_out_liquidity(str(tmp_path), coinjoins, postmix, {}, MIX_PROTOCOL.WASABI2)
+    return coinjoins, postmix
+
+
 def test_postmix_contains_only_spends_of_coinjoin_outputs():
     postmix = build_emulation_postmix(emulated_coinjoins(), raw_block_txs())
 
@@ -85,3 +104,54 @@ def test_postmix_contains_only_spends_of_coinjoin_outputs():
     }
     assert postmix[POSTMIX]["outputs"]["0"] == {"value": 99000, "address": "external"}
 
+
+def test_outputs_are_classified_by_their_spender(tmp_path):
+    coinjoins, _ = classify(tmp_path)
+    outputs = coinjoins[CJ_A]["outputs"]
+
+    assert outputs["0"]["mix_event_type"] == MIX_EVENT_TYPE.MIX_REMIX.name
+    assert outputs["1"]["mix_event_type"] == MIX_EVENT_TYPE.MIX_LEAVE.name
+    assert outputs["1"]["burn_time"] == 30 * 60
+    assert outputs["2"]["mix_event_type"] == MIX_EVENT_TYPE.MIX_STAY.name
+    assert {output["mix_event_type"] for output in coinjoins[CJ_B]["outputs"].values()} == {
+        MIX_EVENT_TYPE.MIX_STAY.name
+    }
+
+
+@pytest.mark.parametrize("key", [int, str], ids=["fresh", "json"])
+def test_remix_and_postmix_references_use_the_spending_input(key):
+    coinjoins = emulated_coinjoins()
+    for record in coinjoins.values():
+        for side in ("inputs", "outputs"):
+            record[side] = {key(index): item for index, item in record[side].items()}
+    postmix = build_emulation_postmix(coinjoins, raw_block_txs())
+    compute_link_between_inputs_and_outputs(coinjoins, list(coinjoins))
+
+    assign_emulation_spend_references(coinjoins, postmix)
+
+    outputs = coinjoins[CJ_A]["outputs"]
+    assert outputs[key(0)]["spend_by_tx"] == f"vin_{CJ_B}_0"
+    assert outputs[key(0)]["spend_by_txid"] == (CJ_B, key(0))
+    assert outputs[key(1)]["spend_by_tx"] == f"vin_{POSTMIX}_0"
+    assert "spend_by_txid" not in outputs[key(1)]
+    assert "spend_by_tx" not in outputs[key(2)]
+
+
+def test_update_spend_by_reference_counts_only_resolved_outputs():
+    coinjoins = emulated_coinjoins()
+    inputs = {
+        "0": {"spending_tx": f"vout_{FUNDING}_0"},
+        "1": {"spending_tx": (CJ_A, 1)},
+        "2": {"spending_tx": f"vout_{CJ_A}_99"},
+    }
+
+    assert update_spend_by_reference({POSTMIX: {"inputs": inputs}}, coinjoins) == 1
+    assert coinjoins[CJ_A]["outputs"]["1"]["spend_by_tx"] == f"vin_{POSTMIX}_1"
+
+
+def test_inputs_keep_their_enter_and_remix_classification(tmp_path):
+    coinjoins, _ = classify(tmp_path)
+
+    assert coinjoins[CJ_A]["inputs"]["0"]["mix_event_type"] == MIX_EVENT_TYPE.MIX_ENTER.name
+    assert coinjoins[CJ_B]["inputs"]["0"]["mix_event_type"] == MIX_EVENT_TYPE.MIX_REMIX.name
+    assert coinjoins[CJ_B]["inputs"]["1"]["mix_event_type"] == MIX_EVENT_TYPE.MIX_ENTER.name
