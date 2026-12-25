@@ -1245,8 +1245,8 @@ def remove_link_between_inputs_and_outputs(coinjoins):
     for txid in coinjoins.keys():
         for index, input in coinjoins[txid]['inputs'].items():
             coinjoins[txid]['inputs'][index].pop('spending_tx', None)
-        for index, output in coinjoins[txid]['outputs'].items():
-            coinjoins[txid]['outputs'][index].pop('spend_by_txid', None)
+        for output in coinjoins[txid]['outputs'].values():
+            output.pop('spend_by_txid', None)
 
 
 def compute_link_between_inputs_and_outputs(coinjoins, sorted_cjs_in_scope):
@@ -1259,23 +1259,21 @@ def compute_link_between_inputs_and_outputs(coinjoins, sorted_cjs_in_scope):
     coinjoins parameter - in such case, not all inputs and outputs will have 'spending_tx' and spend_by_txid' filled.
     :return: Updated structure with coinjoins
     """
-    all_outputs = {}
-    # Obtain all outputs as (address, value) tuples
-    for tx_index in range(0, len(sorted_cjs_in_scope)):
-        txid = sorted_cjs_in_scope[tx_index]
-        for index, output in coinjoins[txid]['outputs'].items():
-            all_outputs[output['address']] = (txid, index, output)  # (txid, output['address'], output['value'])
-
-    # Check if such combination is in inputs of any other transaction in the scope
-    for tx_index in range(0, len(sorted_cjs_in_scope)):
-        txid = sorted_cjs_in_scope[tx_index]
-        for index, input in coinjoins[txid]['inputs'].items():
-            if input['address'] in all_outputs.keys() and input['value'] == all_outputs[input['address']][2]['value']:
-                # we found corresponding input, mark it as used (tuple (txid, index))
-                # Set also corresponding output 'spend_by_txid'
-                target_output = all_outputs[input['address']]
-                coinjoins[target_output[0]]['outputs'][target_output[1]]['spend_by_txid'] = (txid, index)
-                coinjoins[txid]['inputs'][index]['spending_tx'] = (target_output[0], target_output[1])
+    outputs_by_address = {
+        output['address']: (txid, index)
+        for txid in sorted_cjs_in_scope
+        for index, output in coinjoins[txid]['outputs'].items()
+    }
+    for txid in sorted_cjs_in_scope:
+        for index, tx_input in coinjoins[txid]['inputs'].items():
+            spent = outputs_by_address.get(tx_input['address'])
+            if spent is None:
+                continue
+            prev_txid, vout = spent
+            if tx_input['value'] != coinjoins[prev_txid]['outputs'][vout]['value']:
+                continue
+            coinjoins[prev_txid]['outputs'][vout]['spend_by_txid'] = (txid, index)
+            tx_input['spending_tx'] = spent
 
     #
     # Update 'anon_score' item for inputs from previous outputs where exist
