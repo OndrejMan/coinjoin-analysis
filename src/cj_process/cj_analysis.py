@@ -1247,31 +1247,30 @@ def remove_link_between_inputs_and_outputs(coinjoins):
             coinjoins[txid]['inputs'][index].pop('spending_tx', None)
         for output in coinjoins[txid]['outputs'].values():
             output.pop('spend_by_txid', None)
+            output.pop('spend_by_tx', None)
 
 
 def compute_link_between_inputs_and_outputs(coinjoins, sorted_cjs_in_scope):
     """
-    Compute backward and forward connection between all transactions in sorted_cjs_in_scope list. As a result,
-    for every input, 'spending_tx' record is inserted pointing to transaction and index of its output spent.
-    For every output, 'spend_by_txid' is inserted pointing to transaction and its index which spents this output.
+    Link each input to its spent output by txid and vout within the selected CoinJoins.
+    'spending_tx' identifies the previous output and 'spend_by_txid' the spending input.
     :param coinjoins: structure with coinjoins
     :param sorted_cjs_in_scope: list of cj transactions to be used for calculating connections. Can be subset of
     coinjoins parameter - in such case, not all inputs and outputs will have 'spending_tx' and spend_by_txid' filled.
     :return: Updated structure with coinjoins
     """
-    outputs_by_address = {
-        output['address']: (txid, index)
+    # JSON stringifies output keys. Keep the original key for indexing the transaction.
+    outpoints = {
+        (txid, str(index)): (txid, index)
         for txid in sorted_cjs_in_scope
-        for index, output in coinjoins[txid]['outputs'].items()
+        for index in coinjoins[txid]['outputs']
     }
     for txid in sorted_cjs_in_scope:
         for index, tx_input in coinjoins[txid]['inputs'].items():
-            spent = outputs_by_address.get(tx_input['address'])
+            spent = outpoints.get((tx_input['txid'], str(tx_input['vout'])))
             if spent is None:
                 continue
             prev_txid, vout = spent
-            if tx_input['value'] != coinjoins[prev_txid]['outputs'][vout]['value']:
-                continue
             coinjoins[prev_txid]['outputs'][vout]['spend_by_txid'] = (txid, index)
             tx_input['spending_tx'] = spent
 
