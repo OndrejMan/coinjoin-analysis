@@ -1,6 +1,6 @@
 import requests
 
-import cj_analysis as als
+from cj_process import cj_analysis as als
 
 import requests
 
