@@ -37,6 +37,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "deptry",
     "pytest==8.3.5",
 ]
 
@@ -47,3 +48,10 @@ build-backend = "setuptools.build_meta"
 [tool.setuptools.packages.find]
 where = ["src"]
 namespaces = false
+
+[tool.deptry.per_rule_ignores]
+# The environment also pins plotting backends and indirect dependencies.
+DEP002 = [
+    "colorama", "contourpy", "cycler", "fastecdsa", "fonttools", "Jinja2",
+    "kiwisolver", "packaging", "pillow", "pyparsing", "pytz", "six", "sympy", "tzdata",
+]

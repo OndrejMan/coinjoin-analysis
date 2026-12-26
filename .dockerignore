@@ -22,5 +22,6 @@ README.md
 PERFORMANCE.md
 docs
 tests
+!tests/test_imports.py
 scripts
 compose.yaml
