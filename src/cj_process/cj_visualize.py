@@ -1526,24 +1526,6 @@ def plot_mix_liquidity(mix_id: str, data: dict, initial_liquidity, time_liquidit
                                     if coinjoins[cjtx['txid']]['outputs'][index]['mix_event_type'] == MIX_EVENT_TYPE.MIX_LEAVE.name and
                                       coinjoins[cjtx['txid']]['outputs'][index]['burn_time'] < INTERVAL_LENGTH])
                                for cjtx in sorted_cj_time]
-    COMPUTE_UNUSED = False
-    if COMPUTE_UNUSED:
-        # Outputs leaving mix `slow` after its mixing (at least after INTERVAL_LENGTH seconds)
-        mix_leave_timecutoff_after = [sum([coinjoins[cjtx['txid']]['outputs'][index]['value'] for index in coinjoins[cjtx['txid']]['outputs'].keys()
-                                        if coinjoins[cjtx['txid']]['outputs'][index]['mix_event_type'] == MIX_EVENT_TYPE.MIX_LEAVE.name and
-                                          coinjoins[cjtx['txid']]['outputs'][index]['burn_time'] >= INTERVAL_LENGTH])
-                                   for cjtx in sorted_cj_time]
-
-        # Output staying in mix MIX_EVENT_TYPE.MIX_REMIX
-        mix_remix = [sum([coinjoins[cjtx['txid']]['outputs'][index]['value'] for index in coinjoins[cjtx['txid']]['outputs'].keys()
-                                        if coinjoins[cjtx['txid']]['outputs'][index]['mix_event_type'] == MIX_EVENT_TYPE.MIX_REMIX.name])
-                                   for cjtx in sorted_cj_time]
-        # Output staying in mix MIX_EVENT_TYPE.MIX_REMIX with non-standard values
-        mix_remix_nonstandard = [sum([coinjoins[cjtx['txid']]['outputs'][index]['value'] for index in coinjoins[cjtx['txid']]['outputs'].keys()
-                                        if coinjoins[cjtx['txid']]['outputs'][index]['mix_event_type'] == MIX_EVENT_TYPE.MIX_REMIX.name and
-                                           coinjoins[cjtx['txid']]['outputs'][index].get('is_standard_denom') == False])
-                                   for cjtx in sorted_cj_time]
-
 
     cjtx_cummulative_liquidity = []
     cjtx_cummulative_liquidity_timecutoff = []
@@ -1570,22 +1552,15 @@ def plot_mix_liquidity(mix_id: str, data: dict, initial_liquidity, time_liquidit
     stay_liquidity = []
     stay_liquidity_timecutoff = []
     curr_stay_liquidity = initial_liquidity[1]  # Take last cumulative liquidity (MIX_STAY) from previous interval
-    curr_stay_liquidity_timecutoff = initial_liquidity[4]  # Take last cumulative liquidity (MIX_STAY) from previous interval
     for index in range(0, len(mix_stay)):
         curr_stay_liquidity = curr_stay_liquidity + mix_stay[index]
         stay_liquidity.append(curr_stay_liquidity)
-
-        # time-limited value (=> INTERVAL_LENGTH)
-        #curr_stay_liquidity_timecutoff = curr_stay_liquidity_timecutoff + mix_stay_timecutoff_before[index]
-        #stay_liquidity_timecutoff.append(curr_stay_liquidity_timecutoff)
 
     # Remixed liquidity levels
     remix_liquidity = []
     curr_remix_liquidity = initial_liquidity[2]  # Take last remix liquidity from previous interval
     for index in range(0, len(mix_stay)):
         remix_liquidity_step = mix_enter[index] + mix_remixfriend[index] + mix_remixfriend_ww1[index] - mix_leave[index] - stay_liquidity[index]  # prev state + new input liquidity - output liqudity
-        # BUGBUG: We must also consider exact evaluation of mining fee payed to get perfect match for the assert below
-        #assert mix_remix[index] == remix_liquidity_step, f'Inconsistent remix liquidity estimation for {index}th coinjoin ({sorted_cj_time[index]['txid']}); Expected {mix_remix[index]} got {remix_liquidity_step[index]}'
         curr_remix_liquidity = curr_remix_liquidity + remix_liquidity_step
         remix_liquidity.append(curr_remix_liquidity)
 
