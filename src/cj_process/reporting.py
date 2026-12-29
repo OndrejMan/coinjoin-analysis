@@ -12,9 +12,9 @@ FALSE_POSITIVES = "false_cjtxs.json"
 
 
 def false_positive_files(directory: Path) -> list[Path]:
-    """The base list and its dot-suffixed supplements."""
+    """The base list and its dot-suffixed supplements in reproducible order."""
     base = directory / FALSE_POSITIVES
-    return [base, *directory.glob(FALSE_POSITIVES + ".*")]
+    return [path for path in (base, *sorted(directory.glob(FALSE_POSITIVES + ".*"))) if path.is_file()]
 
 
 def wasabi_filter_roots(scanner: Path) -> tuple[Path, Path]:

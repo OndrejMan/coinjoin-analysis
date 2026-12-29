@@ -1367,14 +1367,12 @@ def load_coinjoins_from_file_sqlite(target_load_path: str, false_cjtxs: dict, fi
 
 
 def load_false_cjtxs(base_path: Path):
-    """
-    Loads false positives transactions from all files with 'false_cjtxs.json.*' format,
-    then merge together
-    :param base_path: path where to search for 'false_cjtxs.json.*' files
-    :return: list of false positives transactions
-    """
+    """Load the available lists, respecting the configured ID length."""
+    paths = reporting.false_positive_files(Path(base_path))
+    if not paths:
+        raise FileNotFoundError(Path(base_path) / reporting.FALSE_POSITIVES)
     false_cjtxs = set()
-    for fp_file in reporting.false_positive_files(Path(base_path)):
+    for fp_file in paths:
         logging.debug(f"Reading false positives from file {fp_file}")
         false_cjtxs.update(load_false_cjtxs_from_file(fp_file))
 

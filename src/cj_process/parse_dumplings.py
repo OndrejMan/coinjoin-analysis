@@ -2088,11 +2088,11 @@ def wasabi2_coordinator_map(target_path: str, coinjoins: dict | set[str], txid_c
     pools = {name for name in tx_to_entity.values() if name and name not in unknown}
     # Apply the shared filters to both endpoints, and each pool's additions to its own rounds.
     for path in reporting.wasabi_filter_roots(Path(target_path)):
-        if (path / 'false_cjtxs.json').is_file():
+        if reporting.false_positive_files(path):
             excluded.update(als.load_false_cjtxs(path))
     for name in pools:
         path = Path(target_path) / f'wasabi2_{name}'
-        if (path / 'false_cjtxs.json').is_file():
+        if reporting.false_positive_files(path):
             excluded.update(txid for txid in als.load_false_cjtxs(path) if tx_to_entity.get(txid) == name)
     return {txid: name for txid, name in tx_to_entity.items()
             if name in pools and txid in coinjoins and txid not in excluded}
