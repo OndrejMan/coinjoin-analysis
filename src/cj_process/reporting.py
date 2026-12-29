@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Iterable
 from pathlib import Path
 
@@ -22,3 +23,13 @@ def wasabi_filter_roots(scanner: Path) -> tuple[Path, Path]:
 def remove_false_positives(coinjoins: dict, excluded: Iterable[str]) -> dict:
     """Remove only listed transactions and return the removed records for auditing."""
     return {txid: coinjoins.pop(txid) for txid in excluded if txid in coinjoins}
+
+
+def output_frequencies(values: Iterable[int]) -> Counter[int]:
+    """Count satoshi amounts within one transaction."""
+    return Counter(values)
+
+
+def repeated_values(counts: Counter[int]) -> dict[int, int]:
+    """The analyzer's is_standard_denom flag means a repeated output amount."""
+    return {value: count for value, count in counts.items() if count > 1}

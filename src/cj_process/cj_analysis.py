@@ -747,8 +747,8 @@ def analyze_input_out_liquidity(target_path: str, coinjoins, postmix_spend, prem
     # Needs to be computed for each coinjoin again, as standard denominations may change in time
     # Compute first for all outputs, then assign to related inputs (if remix)
     for cjtx in coinjoins_relative_order:
-        denom_frequencies = Counter([coinjoins[cjtx]['outputs'][output]['value'] for output in coinjoins[cjtx]['outputs']])
-        std_denoms = {value: count for value, count in denom_frequencies.items() if count > 1}
+        denom_frequencies = reporting.output_frequencies(coin['value'] for coin in coinjoins[cjtx]['outputs'].values())
+        std_denoms = reporting.repeated_values(denom_frequencies)
         for output in coinjoins[cjtx]['outputs']:
             coinjoins[cjtx]['outputs'][output]['is_standard_denom'] = coinjoins[cjtx]['outputs'][output]['value'] in std_denoms.keys()
     # Now set to spending inputs retrospectively

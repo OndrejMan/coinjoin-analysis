@@ -12,6 +12,7 @@ from graphviz import Digraph
 import numpy as np
 import matplotlib
 
+from cj_process import reporting
 from cj_process.cj_structs import SummaryMessages
 from cj_process.emulation_targets import (
     EmulationTargetError,
@@ -771,7 +772,7 @@ def analyze_coinjoin_stats(cjtx_stats, base_path, cjplt: CoinJoinPlots, short_ex
         if 'analysis2' not in coinjoins[cjtx]:
             coinjoins[cjtx]['analysis2'] = {}
         out_values = [coinjoins[cjtx]['outputs'][index]['value'] for index in coinjoins[cjtx]['outputs'].keys()]
-        utxo_value_counts = Counter(out_values)
+        utxo_value_counts = reporting.output_frequencies(out_values)
         coinjoins[cjtx]['analysis2']['outputs_frequency'] = utxo_value_counts
         coinjoins[cjtx]['analysis2']['outputs_different_values'] = len(utxo_value_counts)
         # If all outputs are equal, then sameness ratio is 1. If all different, then 1/num_outputs
