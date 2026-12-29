@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Iterable
 from pathlib import Path
+from typing import NamedTuple
 
 
 FALSE_POSITIVES = "false_cjtxs.json"
@@ -37,3 +38,23 @@ def repeated_values(counts: Counter[int]) -> dict[int, int]:
 
 FROM_COORDINATOR = "MIX_REMIX_FROM_OTHER_COORDINATOR"
 TO_COORDINATOR = "MIX_REMIX_TO_OTHER_COORDINATOR"
+_FRIENDS = ("MIX_REMIX_FRIENDS", "MIX_REMIX_FRIENDS_WW1")
+
+
+class LiquidityFlow(NamedTuple):
+    entering: list[int]
+    friends: list[int]
+
+
+def liquidity_flow(
+    inputs: Iterable[dict]
+) -> LiquidityFlow:
+    """Group fresh amounts and both kinds of friend remix."""
+    flow = LiquidityFlow([], [])
+    for coin in inputs:
+        event = coin["mix_event_type"]
+        if event == "MIX_ENTER":
+            flow.entering.append(coin["value"])
+        elif event in _FRIENDS:
+            flow.friends.append(coin["value"])
+    return flow

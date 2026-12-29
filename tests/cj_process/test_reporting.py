@@ -1,6 +1,6 @@
 import json
 
-from cj_process import cj_analysis
+from cj_process import cj_analysis, reporting
 
 
 def test_native_filter_reads_exact_files_and_honors_short_ids(tmp_path, monkeypatch):
@@ -19,3 +19,29 @@ def test_native_filter_reads_exact_files_and_honors_short_ids(tmp_path, monkeypa
     assert list(filtered["coinjoins"]) == ["kept"]
     monkeypatch.setattr(cj_analysis, "PERF_USE_SHORT_TXID", True)
     assert set(cj_analysis.load_false_cjtxs(tmp_path)) == {a[:16], b[:16]}
+
+
+def test_liquidity_uses_both_friend_types():
+    def coin(amount, event, **extra):
+        return {"value": amount, "mix_event_type": event, **extra}
+
+    tx = {
+        "txid": "test",
+        "relative_order": 0,
+        "block_index": 0,
+        "broadcast_time": "2026-01-01 00:00:00.000",
+        "inputs": {
+            "0": coin(10, "MIX_ENTER"),
+            "1": coin(8, "MIX_REMIX_FRIENDS"),
+            "2": coin(4, "MIX_REMIX_FRIENDS_WW1"),
+            "3": coin(9, "MIX_REMIX", coordinator_event_type=reporting.FROM_COORDINATOR),
+        },
+        "outputs": {
+            "0": coin(3, "MIX_LEAVE", burn_time=1, is_standard_denom=False),
+            "1": coin(5, "MIX_LEAVE", burn_time=2, is_standard_denom=True),
+            "2": coin(7, "MIX_STAY"),
+        },
+    }
+    data = {"coinjoins": {"test": tx}}
+    summary = cj_analysis.print_liquidity_summary(data["coinjoins"], "ww2")
+    assert summary["total_friends_inputs_value"] == 12 / 100_000_000

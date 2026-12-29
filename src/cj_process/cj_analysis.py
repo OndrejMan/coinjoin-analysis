@@ -331,17 +331,13 @@ def print_liquidity_summary(coinjoins: dict, mix_id: str):
     total_outputs_number = len(total_outputs)
     total_outputs_value = sum(total_outputs)
 
-    total_mix_entering = [coinjoins[cjtx]['inputs'][input]['value'] for cjtx in coinjoins.keys() for input in coinjoins[cjtx]['inputs']
-                             if coinjoins[cjtx]['inputs'][input]['mix_event_type'] == MIX_EVENT_TYPE.MIX_ENTER.name]
-    total_mix_entering_number = len(total_mix_entering)
-    total_mix_entering_value = sum(total_mix_entering)
-
-    total_mix_friends = [coinjoins[cjtx]['inputs'][input]['value'] for cjtx in coinjoins.keys() for input in coinjoins[cjtx]['inputs']
-                             if coinjoins[cjtx]['inputs'][input]['mix_event_type'] == MIX_EVENT_TYPE.MIX_REMIX_FRIENDS_WW1.name]
-    total_mix_friends_ww1 = [coinjoins[cjtx]['inputs'][input]['value'] for cjtx in coinjoins.keys() for input in coinjoins[cjtx]['inputs']
-                             if coinjoins[cjtx]['inputs'][input]['mix_event_type'] == MIX_EVENT_TYPE.MIX_REMIX_FRIENDS.name]
-    total_mix_friends_number = len(total_mix_friends) + len(total_mix_friends_ww1)
-    total_mix_friends_value = sum(total_mix_friends) + sum(total_mix_friends_ww1)
+    flow = reporting.liquidity_flow(
+        (coin for tx in coinjoins.values() for coin in tx['inputs'].values()),
+    )
+    total_mix_entering_number = len(flow.entering)
+    total_mix_entering_value = sum(flow.entering)
+    total_mix_friends_number = len(flow.friends)
+    total_mix_friends_value = sum(flow.friends)
 
     total_mix_remix = [coinjoins[cjtx]['inputs'][input]['value'] for cjtx in coinjoins.keys() for input in coinjoins[cjtx]['inputs']
                              if coinjoins[cjtx]['inputs'][input]['mix_event_type'] == MIX_EVENT_TYPE.MIX_REMIX.name]
