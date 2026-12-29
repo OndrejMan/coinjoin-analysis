@@ -1,6 +1,7 @@
 import json
 
 from cj_process import cj_analysis, reporting
+from cj_process.cj_visualize import plot_mix_liquidity
 
 
 def test_native_filter_reads_exact_files_and_honors_short_ids(tmp_path, monkeypatch):
@@ -21,7 +22,7 @@ def test_native_filter_reads_exact_files_and_honors_short_ids(tmp_path, monkeypa
     assert set(cj_analysis.load_false_cjtxs(tmp_path)) == {a[:16], b[:16]}
 
 
-def test_liquidity_uses_both_friend_types():
+def test_liquidity_uses_both_friend_types_and_preserves_cutoff_and_carry():
     def coin(amount, event, **extra):
         return {"value": amount, "mix_event_type": event, **extra}
 
@@ -43,6 +44,8 @@ def test_liquidity_uses_both_friend_types():
         },
     }
     data = {"coinjoins": {"test": tx}}
+    curves = plot_mix_liquidity("ww2", data, (2, 1, 3, 4, 0), {}, 0, None, leave_time_cutoff_seconds=2)
+    assert curves == ([16], [8], [9], [23], [])
     summary = cj_analysis.print_liquidity_summary(data["coinjoins"], "ww2")
     assert summary["total_friends_inputs_value"] == 12 / 100_000_000
     assert summary["total_leaving_outputs_value"] == 8 / 100_000_000

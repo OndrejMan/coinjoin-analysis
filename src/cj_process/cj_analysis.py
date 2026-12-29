@@ -353,10 +353,8 @@ def print_liquidity_summary(coinjoins: dict, mix_id: str):
     total_mix_leaving_number = len(flow.leaving)
     total_mix_leaving_value = sum(coin['value'] for coin in flow.leaving)
     total_mix_leaving_nonstd_value = sum(coin['value'] for coin in flow.leaving if coin['is_standard_denom'] == False)
-    total_mix_staying = [coinjoins[cjtx]['outputs'][output]['value'] for cjtx in coinjoins.keys() for output in coinjoins[cjtx]['outputs']
-                             if coinjoins[cjtx]['outputs'][output]['mix_event_type'] == MIX_EVENT_TYPE.MIX_STAY.name]
-    total_mix_staying_number = len(total_mix_staying)
-    total_mix_staying_value = sum(total_mix_staying)
+    total_mix_staying_number = len(flow.staying)
+    total_mix_staying_value = sum(flow.staying)
 
     def parse_broadcast_time(cjtx):
         return precomp_datetime.strptime(coinjoins[cjtx]['broadcast_time'], "%Y-%m-%d %H:%M:%S.%f")

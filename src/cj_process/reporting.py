@@ -45,13 +45,14 @@ class LiquidityFlow(NamedTuple):
     entering: list[int]
     friends: list[int]
     leaving: list[dict]
+    staying: list[int]
 
 
 def liquidity_flow(
     inputs: Iterable[dict], outputs: Iterable[dict]
 ) -> LiquidityFlow:
     """Aggregate the analyzer's recorded events, retaining leaving coins for spend-time analyses."""
-    flow = LiquidityFlow([], [], [])
+    flow = LiquidityFlow([], [], [], [])
     for coin in inputs:
         event = coin["mix_event_type"]
         if event == "MIX_ENTER":
@@ -62,4 +63,6 @@ def liquidity_flow(
         event = coin["mix_event_type"]
         if event == "MIX_LEAVE":
             flow.leaving.append(coin)
+        elif event == "MIX_STAY":
+            flow.staying.append(coin["value"])
     return flow
