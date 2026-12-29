@@ -33,3 +33,7 @@ def output_frequencies(values: Iterable[int]) -> Counter[int]:
 def repeated_values(counts: Counter[int]) -> dict[int, int]:
     """The analyzer's is_standard_denom flag means a repeated output amount."""
     return {value: count for value, count in counts.items() if count > 1}
+
+
+FROM_COORDINATOR = "MIX_REMIX_FROM_OTHER_COORDINATOR"
+TO_COORDINATOR = "MIX_REMIX_TO_OTHER_COORDINATOR"

@@ -503,8 +503,8 @@ def annotate_coordinator_events(coinjoins: dict, tx_to_entity: dict[str, str]) -
     """Record the other coordinator for each direct transfer in one pool, preserving protocol events."""
     pool = {txid: tx.copy() for txid, tx in coinjoins.items()}
     by_coordinator = defaultdict(lambda: {'from': 0, 'to': 0})
-    sides = (('inputs', 'spending_tx', 'MIX_REMIX_FROM_OTHER_COORDINATOR', 'from'),
-             ('outputs', 'spend_by_tx', 'MIX_REMIX_TO_OTHER_COORDINATOR', 'to'))
+    sides = (('inputs', 'spending_tx', reporting.FROM_COORDINATOR, 'from'),
+             ('outputs', 'spend_by_tx', reporting.TO_COORDINATOR, 'to'))
     for txid, tx in pool.items():
         own_pool = tx_to_entity.get(txid)
         for side, reference, event, direction in sides:
