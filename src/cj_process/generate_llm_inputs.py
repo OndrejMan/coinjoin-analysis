@@ -3,7 +3,7 @@ import os
 import json
 from collections import deque
 from collections import Counter
-import parse_cj_logs
+from cj_process import parse_cj_logs
 import numpy as np
 import matplotlib.pyplot as plt
 import seaborn as sns
@@ -642,7 +642,7 @@ def compute_distance_single_wallet(cjtx_stats):
         for txid in cjtx_stats['coinjoins'].keys():
             if target_wallet in [cjtx_stats['coinjoins'][txid]['inputs'][vin]['wallet_name'] for vin in cjtx_stats['coinjoins'][txid]['inputs']]:
                 filter_coinjoin['coinjoins'][txid] = cjtx_stats['coinjoins'][txid]
-        print(f'Found {len(filter_coinjoin['coinjoins'])} cjtxs for {target_wallet}')
+        print(f"Found {len(filter_coinjoin['coinjoins'])} cjtxs for {target_wallet}")
 
         # Compute distance from first and last coinjoin
         if len(filter_coinjoin['coinjoins']) > 0:

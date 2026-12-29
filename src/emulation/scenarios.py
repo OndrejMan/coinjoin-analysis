@@ -5,14 +5,14 @@ import json
 from typing import List
 import logging
 from datetime import datetime, timedelta
-import Helpers.rpc_commands as rpc_commands
-import Helpers.regtest_control as regtest_control
+import helpers.rpc_commands as rpc_commands
+import helpers.regtest_control as regtest_control
 import sys
 from dateutil import tz
-import Helpers.global_constants as global_constants
-import Helpers.processes_control as processes_control
-import Helpers.utils as utils
-import Helpers.rounds_control as rounds_control
+import helpers.global_constants as global_constants
+import helpers.processes_control as processes_control
+import helpers.utils as utils
+import helpers.rounds_control as rounds_control
 
 
 def translate_json_name(name: str):

@@ -35,6 +35,9 @@ RUN uv sync --locked --no-dev --inexact --no-install-project
 COPY . .
 # Singularity runs as the PBS user; copied sources may be readable only by root.
 RUN uv sync --locked --no-dev --inexact \
+    && uv sync --locked --no-dev --inexact --check \
+    && uv pip check --system \
+    && python tests/test_imports.py \
     && chmod -R a+rX /opt/coinjoin-analysis \
     && chmod +x /opt/coinjoin-analysis/docker/analysis-entrypoint.sh
 

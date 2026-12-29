@@ -46,7 +46,11 @@ jobs:
 
     - name: Set up test environment
       shell: bash
-      run: uv sync --locked
+      run: |
+        uv lock --check
+        uv sync --locked
+        uv pip check
+        uv run --locked deptry src
 
     - name: Run tests
       shell: bash

@@ -1,8 +1,8 @@
-import Helpers.regtest_control as regtest_control
-import Helpers.rpc_commands as rpc_commands
+import helpers.regtest_control as regtest_control
+import helpers.rpc_commands as rpc_commands
 import sys
-import Helpers.processes_control as processes_control
-import Helpers.global_constants as global_constants
+import helpers.processes_control as processes_control
+import helpers.global_constants as global_constants
 
 
 if __name__ == "__main__":

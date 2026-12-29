@@ -1,10 +1,10 @@
 from typing import List, Dict
 import logging
-import Helpers.utils as utils
+import helpers.utils as utils
 import re
-import Helpers.rpc_commands as rpc_commands
-import Helpers.global_constants as global_constants
-import Helpers.regtest_control as regtest_control
+import helpers.rpc_commands as rpc_commands
+import helpers.global_constants as global_constants
+import helpers.regtest_control as regtest_control
 import os
 
 
