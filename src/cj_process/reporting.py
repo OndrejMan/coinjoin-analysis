@@ -22,6 +22,14 @@ def wasabi_filter_roots(scanner: Path) -> tuple[Path, Path]:
     return scanner / "wasabi2", scanner / "wasabi2_others"
 
 
+def pool_filter_files(pool: Path) -> list[Path]:
+    """The candidate pool has its own list with the investigated category removed."""
+    folders = [pool]
+    if pool.name.startswith("wasabi2_") and pool.name != "wasabi2_unknown_stdenom_rbf_notap_onechange":
+        folders = list(dict.fromkeys((*wasabi_filter_roots(pool.parent), pool)))
+    return [path for directory in folders for path in false_positive_files(directory)]
+
+
 def read_false_positives(path: Path) -> dict[str, list[str]]:
     data = json.loads(path.read_bytes())
     if not isinstance(data, dict):
