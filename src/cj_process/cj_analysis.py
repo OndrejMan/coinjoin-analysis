@@ -1381,7 +1381,7 @@ def load_false_cjtxs(base_path: Path):
 
 def load_false_cjtxs_from_file(fp_file):
     """Preserve list order and repetitions for single-file callers."""
-    groups = load_json_from_file(fp_file)
+    groups = reporting.read_false_positives(Path(fp_file))
     txids = [txid for values in groups.values() for txid in values]
     if PERF_USE_SHORT_TXID:
         logging.warning(f'Loading load_false_cjtxs_from_file() making short {PERF_TX_SHORT_LEN} txid')

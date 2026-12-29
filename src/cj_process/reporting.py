@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from collections import Counter
 from collections.abc import Callable, Iterable
 from pathlib import Path
@@ -19,6 +20,16 @@ def false_positive_files(directory: Path) -> list[Path]:
 
 def wasabi_filter_roots(scanner: Path) -> tuple[Path, Path]:
     return scanner / "wasabi2", scanner / "wasabi2_others"
+
+
+def read_false_positives(path: Path) -> dict[str, list[str]]:
+    data = json.loads(path.read_bytes())
+    if not isinstance(data, dict):
+        raise ValueError(f"Expected JSON object in {path}")
+    for reason, values in data.items():
+        if not isinstance(values, list) or not all(isinstance(value, str) for value in values):
+            raise ValueError(f"Expected a list of transaction IDs at {reason!r} in {path}")
+    return data
 
 
 def remove_false_positives(coinjoins: dict, excluded: Iterable[str]) -> dict:
