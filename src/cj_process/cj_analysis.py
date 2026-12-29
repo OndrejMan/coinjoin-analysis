@@ -333,6 +333,7 @@ def print_liquidity_summary(coinjoins: dict, mix_id: str):
 
     flow = reporting.liquidity_flow(
         (coin for tx in coinjoins.values() for coin in tx['inputs'].values()),
+        (coin for tx in coinjoins.values() for coin in tx['outputs'].values()),
     )
     total_mix_entering_number = len(flow.entering)
     total_mix_entering_value = sum(flow.entering)
@@ -349,17 +350,9 @@ def print_liquidity_summary(coinjoins: dict, mix_id: str):
     total_mix_remix_out_number = len(total_mix_remix_out)
     total_mix_remix_out_value = sum(total_mix_remix_out)
 
-    total_mix_leaving = [coinjoins[cjtx]['outputs'][output]['value'] for cjtx in coinjoins.keys() for output in coinjoins[cjtx]['outputs']
-                             if coinjoins[cjtx]['outputs'][output]['mix_event_type'] == MIX_EVENT_TYPE.MIX_LEAVE.name]
-    total_mix_leaving_number = len(total_mix_leaving)
-    total_mix_leaving_value = sum(total_mix_leaving)
-
-    total_mix_leaving_nonstd = [coinjoins[cjtx]['outputs'][output]['value'] for cjtx in coinjoins.keys() for output in coinjoins[cjtx]['outputs']
-                             if coinjoins[cjtx]['outputs'][output]['mix_event_type'] == MIX_EVENT_TYPE.MIX_LEAVE.name and coinjoins[cjtx]['outputs'][output]['is_standard_denom'] == False]
-    total_mix_leaving_nonstd_number = len(total_mix_leaving_nonstd)
-    total_mix_leaving_nonstd_value = sum(total_mix_leaving_nonstd)
-
-
+    total_mix_leaving_number = len(flow.leaving)
+    total_mix_leaving_value = sum(coin['value'] for coin in flow.leaving)
+    total_mix_leaving_nonstd_value = sum(coin['value'] for coin in flow.leaving if coin['is_standard_denom'] == False)
     total_mix_staying = [coinjoins[cjtx]['outputs'][output]['value'] for cjtx in coinjoins.keys() for output in coinjoins[cjtx]['outputs']
                              if coinjoins[cjtx]['outputs'][output]['mix_event_type'] == MIX_EVENT_TYPE.MIX_STAY.name]
     total_mix_staying_number = len(total_mix_staying)

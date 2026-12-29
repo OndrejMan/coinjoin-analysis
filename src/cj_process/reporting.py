@@ -44,17 +44,22 @@ _FRIENDS = ("MIX_REMIX_FRIENDS", "MIX_REMIX_FRIENDS_WW1")
 class LiquidityFlow(NamedTuple):
     entering: list[int]
     friends: list[int]
+    leaving: list[dict]
 
 
 def liquidity_flow(
-    inputs: Iterable[dict]
+    inputs: Iterable[dict], outputs: Iterable[dict]
 ) -> LiquidityFlow:
-    """Group fresh amounts and both kinds of friend remix."""
-    flow = LiquidityFlow([], [])
+    """Aggregate the analyzer's recorded events, retaining leaving coins for spend-time analyses."""
+    flow = LiquidityFlow([], [], [])
     for coin in inputs:
         event = coin["mix_event_type"]
         if event == "MIX_ENTER":
             flow.entering.append(coin["value"])
         elif event in _FRIENDS:
             flow.friends.append(coin["value"])
+    for coin in outputs:
+        event = coin["mix_event_type"]
+        if event == "MIX_LEAVE":
+            flow.leaving.append(coin)
     return flow
