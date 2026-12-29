@@ -1436,12 +1436,9 @@ def load_coinjoins_from_file(target_load_path: str | Path, false_cjtxs: dict | N
             filtered_false_coinjoins = {}
         if false_cjtxs is None:
             false_cjtxs = load_false_cjtxs(target_load_path)
-        for false_tx in false_cjtxs:
-            if false_tx in data['coinjoins'].keys():
-                # Remove false transaction and place it into separate list (if provided)
-                removed = data['coinjoins'].pop(false_tx)
-                if filtered_false_coinjoins:
-                    filtered_false_coinjoins[false_tx] = removed
+        removed = reporting.remove_false_positives(data['coinjoins'], false_cjtxs)
+        if filtered_false_coinjoins:
+            filtered_false_coinjoins.update(removed)
 
         if filtered_false_coinjoins:
             # Store transactions filtered based on false positives file
