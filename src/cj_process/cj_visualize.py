@@ -20,6 +20,7 @@ from cj_process.cj_consts import *
 from cj_process.cj_structs import *
 
 from cj_process import cj_analysis as als
+from cj_process import reporting
 from cj_process import cj_visualize as cjvis
 
 # SLOT_WIDTH_SECONDS = 3600 * 24 * 7  # week
@@ -1498,47 +1499,22 @@ def plot_mix_liquidity(mix_id: str, data: dict, initial_liquidity, time_liquidit
     coinjoins = data['coinjoins']
     sorted_cj_time = als.sort_coinjoins(coinjoins, als.SORT_COINJOINS_BY_RELATIVE_ORDER)
 
-    # New fresh liquidity
-    mix_enter = [sum([coinjoins[cjtx['txid']]['inputs'][index]['value'] for index in coinjoins[cjtx['txid']]['inputs'].keys()
-                                if coinjoins[cjtx['txid']]['inputs'][index]['mix_event_type'] == MIX_EVENT_TYPE.MIX_ENTER.name])
-                           for cjtx in sorted_cj_time]
-    # Input liquidity from friends (one hop remix)
-    mix_remixfriend = [sum([coinjoins[cjtx['txid']]['inputs'][index]['value'] for index in coinjoins[cjtx['txid']]['inputs'].keys()
-                                if coinjoins[cjtx['txid']]['inputs'][index]['mix_event_type'] == MIX_EVENT_TYPE.MIX_REMIX_FRIENDS.name])
-                           for cjtx in sorted_cj_time]
-    # Input liquidity from ww1
-    mix_remixfriend_ww1 = [sum([coinjoins[cjtx['txid']]['inputs'][index]['value'] for index in coinjoins[cjtx['txid']]['inputs'].keys()
-                                if coinjoins[cjtx['txid']]['inputs'][index]['mix_event_type'] == MIX_EVENT_TYPE.MIX_REMIX_FRIENDS_WW1.name])
-                           for cjtx in sorted_cj_time]
-    # Output spent outside mix
-    mix_leave = [sum([coinjoins[cjtx['txid']]['outputs'][index]['value'] for index in coinjoins[cjtx['txid']]['outputs'].keys()
-                                    if coinjoins[cjtx['txid']]['outputs'][index]['mix_event_type'] == MIX_EVENT_TYPE.MIX_LEAVE.name])
-                               for cjtx in sorted_cj_time]
-
-    # Output staying in mix
-    mix_stay = [sum([coinjoins[cjtx['txid']]['outputs'][index]['value'] for index in coinjoins[cjtx['txid']]['outputs'].keys()
-                                    if coinjoins[cjtx['txid']]['outputs'][index]['mix_event_type'] == MIX_EVENT_TYPE.MIX_STAY.name])
-                               for cjtx in sorted_cj_time]
-
-    INTERVAL_LENGTH = leave_time_cutoff_seconds
-    # Outputs leaving mix `fast` after its mixing (within 0-INTERVAL_LENGTH seconds)
-    mix_leave_timecutoff_before = [sum([coinjoins[cjtx['txid']]['outputs'][index]['value'] for index in coinjoins[cjtx['txid']]['outputs'].keys()
-                                    if coinjoins[cjtx['txid']]['outputs'][index]['mix_event_type'] == MIX_EVENT_TYPE.MIX_LEAVE.name and
-                                      coinjoins[cjtx['txid']]['outputs'][index]['burn_time'] < INTERVAL_LENGTH])
-                               for cjtx in sorted_cj_time]
-
     cjtx_cummulative_liquidity, stay_liquidity, remix_liquidity = [], [], []
     cjtx_cummulative_liquidity_timecutoff, stay_liquidity_timecutoff = [], []
     current, staying, remixed, fast = initial_liquidity[:4]
 
-    assert len(mix_enter) == len(mix_leave) == len(mix_remixfriend) == len(mix_remixfriend_ww1) == len(mix_stay), logging.error(f'Mismatch in length of input/out sum arrays: {len(mix_enter)} vs. {len(mix_leave)}')
+    def leaves_fast(coin):
+        return coin['burn_time'] < leave_time_cutoff_seconds
+
     for index, row in enumerate(sorted_cj_time):
-        inflow = mix_enter[index] + mix_remixfriend[index] + mix_remixfriend_ww1[index]
-        outflow = mix_leave[index]
-        fast_outflow = mix_leave_timecutoff_before[index]
-        unmoved = mix_stay[index]
+        tx = coinjoins[row['txid']]
+        flow = reporting.liquidity_flow(tx['inputs'].values(), tx['outputs'].values())
+        inflow = flow.inflow
+        outflow = sum(coin["value"] for coin in flow.leaving)
+        fast_outflow = sum(coin["value"] for coin in flow.leaving if leaves_fast(coin))
+        unmoved = sum(flow.staying)
         liquidity_step = inflow - outflow
-        fresh = mix_enter[index]
+        fresh = sum(flow.entering)
         if fresh > 100 * SATS_IN_BTC:
             print(f'Fresh input jump    of {round(fresh / SATS_IN_BTC, 1)} at {index}: {row}')
         if liquidity_step > 100 * SATS_IN_BTC:

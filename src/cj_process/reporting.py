@@ -47,6 +47,10 @@ class LiquidityFlow(NamedTuple):
     leaving: list[dict]
     staying: list[int]
 
+    @property
+    def inflow(self) -> int:
+        return sum(self.entering) + sum(self.friends)
+
 
 def liquidity_flow(
     inputs: Iterable[dict], outputs: Iterable[dict]
