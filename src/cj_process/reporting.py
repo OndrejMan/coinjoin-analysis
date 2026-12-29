@@ -70,7 +70,17 @@ def repeated_values(counts: Counter[int]) -> dict[int, int]:
 
 FROM_COORDINATOR = "MIX_REMIX_FROM_OTHER_COORDINATOR"
 TO_COORDINATOR = "MIX_REMIX_TO_OTHER_COORDINATOR"
+_POOL_EVENTS = {FROM_COORDINATOR: "MIX_ENTER", TO_COORDINATOR: "MIX_LEAVE"}
 _FRIENDS = ("MIX_REMIX_FRIENDS", "MIX_REMIX_FRIENDS_WW1")
+
+
+def pool_event(coin: dict) -> str | None:
+    """Project a direct transfer across known coordinators onto one pool."""
+    event = coin.get("mix_event_type")
+    transfer = coin.get("coordinator_event_type")
+    if event == "MIX_REMIX" and isinstance(transfer, str):
+        return _POOL_EVENTS.get(transfer, event)
+    return event
 
 
 class LiquidityFlow(NamedTuple):
@@ -91,18 +101,18 @@ class LiquidityFlow(NamedTuple):
 
 
 def liquidity_flow(
-    inputs: Iterable[dict], outputs: Iterable[dict], *, event_key: str = "mix_event_type"
+    inputs: Iterable[dict], outputs: Iterable[dict], *, by_coordinator: bool = False, event_key: str = "mix_event_type"
 ) -> LiquidityFlow:
     """Aggregate the analyzer's recorded events, retaining leaving coins for spend-time analyses."""
     flow = LiquidityFlow([], [], [], [])
     for coin in inputs:
-        event = coin.get(event_key)
+        event = pool_event(coin) if by_coordinator else coin.get(event_key)
         if event == "MIX_ENTER":
             flow.entering.append(coin["value"] or 0)
         elif event in _FRIENDS:
             flow.friends.append(coin["value"] or 0)
     for coin in outputs:
-        event = coin.get(event_key)
+        event = pool_event(coin) if by_coordinator else coin.get(event_key)
         if event == "MIX_LEAVE":
             flow.leaving.append(coin)
         elif event == "MIX_STAY":

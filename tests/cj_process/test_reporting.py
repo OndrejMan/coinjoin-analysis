@@ -58,3 +58,4 @@ def test_liquidity_uses_both_friend_types_and_preserves_cutoff_and_carry():
     summary = cj_analysis.print_liquidity_summary(data["coinjoins"], "ww2")
     assert summary["total_friends_inputs_value"] == 12 / 100_000_000
     assert summary["total_leaving_outputs_value"] == 8 / 100_000_000
+    assert reporting.liquidity_flow(tx["inputs"].values(), [], by_coordinator=True).inflow == 31
