@@ -21,6 +21,7 @@ import numpy as np
 
 from cj_process.cj_analysis import get_output_name_string, get_input_name_string, update_spend_by_reference
 from cj_process import cj_analysis as als
+from cj_process import reporting
 from cj_process import cj_consts as cjc
 from cj_process import cj_assesment as cja
 from cj_process import cj_visualize as cjvis
@@ -2086,8 +2087,7 @@ def wasabi2_coordinator_map(target_path: str, coinjoins: dict | set[str], txid_c
     unknown = {'unattributed', '-1', 'unknown_stdenom_rbf_notap_onechange'}
     pools = {name for name in tx_to_entity.values() if name and name not in unknown}
     # Apply the shared filters to both endpoints, and each pool's additions to its own rounds.
-    for folder in ('wasabi2', 'wasabi2_others'):
-        path = Path(target_path) / folder
+    for path in reporting.wasabi_filter_roots(Path(target_path)):
         if (path / 'false_cjtxs.json').is_file():
             excluded.update(als.load_false_cjtxs(path))
     for name in pools:

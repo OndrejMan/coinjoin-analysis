@@ -12,3 +12,7 @@ def false_positive_files(directory: Path) -> list[Path]:
     """The base list and its dot-suffixed supplements."""
     base = directory / FALSE_POSITIVES
     return [base, *directory.glob(FALSE_POSITIVES + ".*")]
+
+
+def wasabi_filter_roots(scanner: Path) -> tuple[Path, Path]:
+    return scanner / "wasabi2", scanner / "wasabi2_others"
