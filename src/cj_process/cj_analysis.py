@@ -26,6 +26,7 @@ from bitcoin.core import CTransaction, CMutableTransaction, CTxWitness
 
 from bitcoinlib.transactions import Output
 
+from cj_process import reporting
 from cj_process.cj_consts import SATS_IN_BTC, VerboseTransactionInfoLineSeparator
 from cj_process.cj_structs import MIX_EVENT_TYPE, precomp_datetime, MIX_PROTOCOL, SM, CJ_LOG_TYPES, CJ_ALICE_TYPES
 
@@ -1386,11 +1387,7 @@ def load_false_cjtxs(base_path: Path):
     :return: list of false positives transactions
     """
     false_cjtxs = set()
-    # Add original file 'false_cjtxs.json'
-    fp_files = [os.path.join(base_path, 'false_cjtxs.json')]
-    # List all files with 'false_cjtxs.json.*' format and merge
-    fp_files.extend(list(Path(base_path).glob('false_cjtxs.json.*')))
-    for fp_file in fp_files:
+    for fp_file in reporting.false_positive_files(Path(base_path)):
         logging.debug(f"Reading false positives from file {fp_file}")
         false_cjtxs.update(load_false_cjtxs_from_file(fp_file))
 

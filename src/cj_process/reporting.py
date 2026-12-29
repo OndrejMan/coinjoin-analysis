@@ -1,0 +1,14 @@
+"""Portable operations on coinjoin-analysis records. Standard library only, Python 3.8+."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+
+FALSE_POSITIVES = "false_cjtxs.json"
+
+
+def false_positive_files(directory: Path) -> list[Path]:
+    """The base list and its dot-suffixed supplements."""
+    base = directory / FALSE_POSITIVES
+    return [base, *directory.glob(FALSE_POSITIVES + ".*")]
