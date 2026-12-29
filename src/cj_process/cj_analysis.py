@@ -1395,19 +1395,13 @@ def load_false_cjtxs(base_path: Path):
 
 
 def load_false_cjtxs_from_file(fp_file):
-    """
-    Loads all false positive transactions from structured json (section->list of false cjtxs),
-    then merge it together.
-    :param fp_file: target file with false positives
-    :return:
-    """
-    data = load_json_from_file(fp_file)
-    false_cjtxs = [item for sublist in data.values() for item in sublist]
+    """Preserve list order and repetitions for single-file callers."""
+    groups = load_json_from_file(fp_file)
+    txids = [txid for values in groups.values() for txid in values]
     if PERF_USE_SHORT_TXID:
         logging.warning(f'Loading load_false_cjtxs_from_file() making short {PERF_TX_SHORT_LEN} txid')
-        return [txid[0:PERF_TX_SHORT_LEN] for txid in false_cjtxs]
-    else:
-        return false_cjtxs
+        return [txid[:PERF_TX_SHORT_LEN] for txid in txids]
+    return txids
 
 
 def load_coinjoin_txids_from_file(target_file, start_date: str = None, stop_date: str = None):
