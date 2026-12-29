@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import NamedTuple
 
@@ -50,6 +50,12 @@ class LiquidityFlow(NamedTuple):
     @property
     def inflow(self) -> int:
         return sum(self.entering) + sum(self.friends)
+
+    def amounts(self, is_fast: Callable[[dict], bool]) -> tuple[int, int, int, int]:
+        """Inflow, outflow, fast outflow and unspent amount, in satoshis."""
+        leaving = sum(coin["value"] for coin in self.leaving)
+        fast = sum(coin["value"] for coin in self.leaving if is_fast(coin))
+        return self.inflow, leaving, fast, sum(self.staying)
 
 
 def liquidity_flow(

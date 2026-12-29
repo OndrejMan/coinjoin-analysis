@@ -1509,10 +1509,7 @@ def plot_mix_liquidity(mix_id: str, data: dict, initial_liquidity, time_liquidit
     for index, row in enumerate(sorted_cj_time):
         tx = coinjoins[row['txid']]
         flow = reporting.liquidity_flow(tx['inputs'].values(), tx['outputs'].values())
-        inflow = flow.inflow
-        outflow = sum(coin["value"] for coin in flow.leaving)
-        fast_outflow = sum(coin["value"] for coin in flow.leaving if leaves_fast(coin))
-        unmoved = sum(flow.staying)
+        inflow, outflow, fast_outflow, unmoved = flow.amounts(leaves_fast)
         liquidity_step = inflow - outflow
         fresh = sum(flow.entering)
         if fresh > 100 * SATS_IN_BTC:
