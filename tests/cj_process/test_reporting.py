@@ -1,5 +1,7 @@
 import json
 
+import pytest
+
 from cj_process import cj_analysis, reporting
 from cj_process.cj_visualize import plot_mix_liquidity
 
@@ -20,6 +22,13 @@ def test_native_filter_reads_exact_files_and_honors_short_ids(tmp_path, monkeypa
     assert list(filtered["coinjoins"]) == ["kept"]
     monkeypatch.setattr(cj_analysis, "PERF_USE_SHORT_TXID", True)
     assert set(cj_analysis.load_false_cjtxs(tmp_path)) == {a[:16], b[:16]}
+
+
+def test_invalid_filter_cannot_silently_exclude_part_of_a_transaction_id(tmp_path):
+    source = tmp_path / "false_cjtxs.json"
+    source.write_text('{"manual":"abc"}')
+    with pytest.raises(ValueError, match="manual"):
+        cj_analysis.load_false_cjtxs(tmp_path)
 
 
 def test_liquidity_uses_both_friend_types_and_preserves_cutoff_and_carry():
