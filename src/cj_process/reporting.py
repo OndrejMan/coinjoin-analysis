@@ -37,9 +37,9 @@ def remove_false_positives(coinjoins: dict, excluded: Iterable[str]) -> dict:
     return {txid: coinjoins.pop(txid) for txid in excluded if txid in coinjoins}
 
 
-def output_frequencies(values: Iterable[int]) -> Counter[int]:
-    """Count satoshi amounts within one transaction."""
-    return Counter(values)
+def output_frequencies(values: Iterable[int | None]) -> Counter[int]:
+    """Count known satoshi amounts within one transaction."""
+    return Counter(value for value in values if value is not None)
 
 
 def repeated_values(counts: Counter[int]) -> dict[int, int]:
