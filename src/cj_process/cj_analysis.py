@@ -1371,12 +1371,10 @@ def load_false_cjtxs(base_path: Path):
     paths = reporting.false_positive_files(Path(base_path))
     if not paths:
         raise FileNotFoundError(Path(base_path) / reporting.FALSE_POSITIVES)
-    false_cjtxs = set()
-    for fp_file in paths:
-        logging.debug(f"Reading false positives from file {fp_file}")
-        false_cjtxs.update(load_false_cjtxs_from_file(fp_file))
-
-    return list(false_cjtxs)
+    txids = reporting.false_positive_txids(paths)
+    if PERF_USE_SHORT_TXID:
+        return list({txid[:PERF_TX_SHORT_LEN] for txid in txids})
+    return list(txids)
 
 
 def load_false_cjtxs_from_file(fp_file):
@@ -1384,7 +1382,6 @@ def load_false_cjtxs_from_file(fp_file):
     groups = reporting.read_false_positives(Path(fp_file))
     txids = [txid for values in groups.values() for txid in values]
     if PERF_USE_SHORT_TXID:
-        logging.warning(f'Loading load_false_cjtxs_from_file() making short {PERF_TX_SHORT_LEN} txid')
         return [txid[:PERF_TX_SHORT_LEN] for txid in txids]
     return txids
 

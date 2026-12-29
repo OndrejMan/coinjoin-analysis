@@ -32,6 +32,19 @@ def read_false_positives(path: Path) -> dict[str, list[str]]:
     return data
 
 
+def false_positive_groups(paths: Iterable[Path]) -> dict[str, set[str]]:
+    """Merge transaction IDs by reason without counting a repeated decision twice."""
+    groups: dict[str, set[str]] = {}
+    for path in paths:
+        for reason, values in read_false_positives(path).items():
+            groups.setdefault(reason, set()).update(values)
+    return groups
+
+
+def false_positive_txids(paths: Iterable[Path]) -> set[str]:
+    return {txid for group in false_positive_groups(paths).values() for txid in group}
+
+
 def remove_false_positives(coinjoins: dict, excluded: Iterable[str]) -> dict:
     """Remove only listed transactions and return the removed records for auditing."""
     return {txid: coinjoins.pop(txid) for txid in excluded if txid in coinjoins}
