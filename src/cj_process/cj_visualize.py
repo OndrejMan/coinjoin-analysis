@@ -1527,42 +1527,31 @@ def plot_mix_liquidity(mix_id: str, data: dict, initial_liquidity, time_liquidit
                                       coinjoins[cjtx['txid']]['outputs'][index]['burn_time'] < INTERVAL_LENGTH])
                                for cjtx in sorted_cj_time]
 
-    cjtx_cummulative_liquidity = []
-    cjtx_cummulative_liquidity_timecutoff = []
-    curr_liquidity = initial_liquidity[0]  # Take last cummulative liquidity (MIX_ENTERxxx - MIX_LEAVE) from previous interval
-    curr_liquidity_timecutoff = initial_liquidity[3]
+    cjtx_cummulative_liquidity, stay_liquidity, remix_liquidity = [], [], []
+    cjtx_cummulative_liquidity_timecutoff, stay_liquidity_timecutoff = [], []
+    current, staying, remixed, fast = initial_liquidity[:4]
+
     assert len(mix_enter) == len(mix_leave) == len(mix_remixfriend) == len(mix_remixfriend_ww1) == len(mix_stay), logging.error(f'Mismatch in length of input/out sum arrays: {len(mix_enter)} vs. {len(mix_leave)}')
-    # Change in liquidity as observed by each coinjoin (increase directly when mix_enter, decrease directly even when mix_leave happens later in wall time)
-    for index in range(0, len(mix_enter)):
-        liquidity_step = mix_enter[index] + mix_remixfriend[index] + mix_remixfriend_ww1[index] - mix_leave[index]
-        # Print significant changes in liquidity for easier debugging
-        if mix_enter[index] > 100 * SATS_IN_BTC:
-            print(f'Fresh input jump    of {round(mix_enter[index] / SATS_IN_BTC, 1)} at {index}: {sorted_cj_time[index]}')
+    for index, row in enumerate(sorted_cj_time):
+        inflow = mix_enter[index] + mix_remixfriend[index] + mix_remixfriend_ww1[index]
+        outflow = mix_leave[index]
+        fast_outflow = mix_leave_timecutoff_before[index]
+        unmoved = mix_stay[index]
+        liquidity_step = inflow - outflow
+        fresh = mix_enter[index]
+        if fresh > 100 * SATS_IN_BTC:
+            print(f'Fresh input jump    of {round(fresh / SATS_IN_BTC, 1)} at {index}: {row}')
         if liquidity_step > 100 * SATS_IN_BTC:
-            print(f'Pool liquidity jump of {round(liquidity_step / SATS_IN_BTC, 1)} at {index}: {sorted_cj_time[index]}')
-        curr_liquidity = curr_liquidity + liquidity_step
-        cjtx_cummulative_liquidity.append(curr_liquidity)
+            print(f'Pool liquidity jump of {round(liquidity_step / SATS_IN_BTC, 1)} at {index}: {row}')
 
-        # Same computation, but assume as leaving only mix_leave_timecutoff value
-        # time-limited value (< INTERVAL_LENGTH)
-        curr_liquidity_timecutoff = curr_liquidity_timecutoff + liquidity_step + mix_leave[index] - mix_leave_timecutoff_before[index]
-        cjtx_cummulative_liquidity_timecutoff.append(curr_liquidity_timecutoff)
-
-    # Cumulative liquidity never remixed or leaving mix (MIX_STAY coins)
-    stay_liquidity = []
-    stay_liquidity_timecutoff = []
-    curr_stay_liquidity = initial_liquidity[1]  # Take last cumulative liquidity (MIX_STAY) from previous interval
-    for index in range(0, len(mix_stay)):
-        curr_stay_liquidity = curr_stay_liquidity + mix_stay[index]
-        stay_liquidity.append(curr_stay_liquidity)
-
-    # Remixed liquidity levels
-    remix_liquidity = []
-    curr_remix_liquidity = initial_liquidity[2]  # Take last remix liquidity from previous interval
-    for index in range(0, len(mix_stay)):
-        remix_liquidity_step = mix_enter[index] + mix_remixfriend[index] + mix_remixfriend_ww1[index] - mix_leave[index] - stay_liquidity[index]  # prev state + new input liquidity - output liqudity
-        curr_remix_liquidity = curr_remix_liquidity + remix_liquidity_step
-        remix_liquidity.append(curr_remix_liquidity)
+        current += liquidity_step
+        fast += inflow - fast_outflow
+        staying += unmoved
+        remixed += liquidity_step - staying
+        cjtx_cummulative_liquidity.append(current)
+        cjtx_cummulative_liquidity_timecutoff.append(fast)
+        stay_liquidity.append(staying)
+        remix_liquidity.append(remixed)
 
     # Plot in btc
     liquidity_btc = [item / SATS_IN_BTC for item in cjtx_cummulative_liquidity]
