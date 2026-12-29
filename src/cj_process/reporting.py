@@ -64,8 +64,8 @@ class LiquidityFlow(NamedTuple):
 
     def amounts(self, is_fast: Callable[[dict], bool]) -> tuple[int, int, int, int]:
         """Inflow, outflow, fast outflow and unspent amount, in satoshis."""
-        leaving = sum(coin["value"] for coin in self.leaving)
-        fast = sum(coin["value"] for coin in self.leaving if is_fast(coin))
+        leaving = sum(coin["value"] or 0 for coin in self.leaving)
+        fast = sum(coin["value"] or 0 for coin in self.leaving if is_fast(coin))
         return self.inflow, leaving, fast, sum(self.staying)
 
 
@@ -77,13 +77,13 @@ def liquidity_flow(
     for coin in inputs:
         event = coin["mix_event_type"]
         if event == "MIX_ENTER":
-            flow.entering.append(coin["value"])
+            flow.entering.append(coin["value"] or 0)
         elif event in _FRIENDS:
-            flow.friends.append(coin["value"])
+            flow.friends.append(coin["value"] or 0)
     for coin in outputs:
         event = coin["mix_event_type"]
         if event == "MIX_LEAVE":
             flow.leaving.append(coin)
         elif event == "MIX_STAY":
-            flow.staying.append(coin["value"])
+            flow.staying.append(coin["value"] or 0)
     return flow

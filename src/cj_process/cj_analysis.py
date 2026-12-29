@@ -352,7 +352,7 @@ def print_liquidity_summary(coinjoins: dict, mix_id: str):
 
     total_mix_leaving_number = len(flow.leaving)
     total_mix_leaving_value = sum(coin['value'] for coin in flow.leaving)
-    total_mix_leaving_nonstd_value = sum(coin['value'] for coin in flow.leaving if coin['is_standard_denom'] == False)
+    total_mix_leaving_nonstd_value = sum(coin['value'] for coin in flow.leaving if not coin['is_standard_denom'])
     total_mix_staying_number = len(flow.staying)
     total_mix_staying_value = sum(flow.staying)
 
